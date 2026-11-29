@@ -413,7 +413,8 @@
 
   // ---------- Insights ----------
   const WINDOWS = [["4 wk", 28], ["8 wk", 56], ["All", null]];
-  const LIGHT = { done: "var(--fresh)", half: "var(--soon)", low: "var(--overdue)" };
+  // Stoplight colors: bright and far apart on the dark background (the status colors were too muted).
+  const LIGHT = { done: "#34C759", half: "#FFD60A", low: "#FF3B30" };
 
   function renderInsights() {
     const st = stats();

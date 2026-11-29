@@ -249,6 +249,11 @@ private fun FillBar(fraction: Float, color: Color) {
     }
 }
 
+// Stoplight colors: bright and far apart on the dark background (the status colors were too muted).
+private val LightGreen = androidx.compose.ui.graphics.Color(0xFF34C759)
+private val LightYellow = androidx.compose.ui.graphics.Color(0xFFFFD60A)
+private val LightRed = androidx.compose.ui.graphics.Color(0xFFFF3B30)
+
 /** One area: its label, then a square per period (green / yellow / red; gray before the log starts). */
 @Composable
 private fun StoplightRow(s: AreaStoplight) {
@@ -263,9 +268,9 @@ private fun StoplightRow(s: AreaStoplight) {
                 val f = p.fraction
                 val color = when {
                     f == null -> empty
-                    f >= 1.0 - 1e-9 -> statusColors(Status.FRESH).first
-                    f >= 0.5 -> statusColors(Status.SOON).first
-                    else -> statusColors(Status.OVERDUE).first
+                    f >= 1.0 - 1e-9 -> LightGreen
+                    f >= 0.5 -> LightYellow
+                    else -> LightRed
                 }
                 val shape = RoundedCornerShape(3.dp)
                 val box = Modifier.weight(1f).aspectRatio(1f).clip(shape)
