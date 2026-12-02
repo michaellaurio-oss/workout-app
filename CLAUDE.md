@@ -18,7 +18,10 @@ Explain build and install steps plainly; he is not a day-to-day Android develope
   its clock, and counting restarts from zero (credits never count toward two resets). **Early finish = one day
   earlier** (his call, 2026-12-01; from 2026-11-25 to then it was a fixed rhythm, 0 days earlier): finishing early
   starts the next period the day before the old due date. On time or late, it starts the day he finished
-  (no catch-up). `walk` keeps each period's anchor; `AreaStatus.scheduled` (days since the anchor, negative
+  (no catch-up). **Missing the due day doesn't move the schedule** (his call, 2026-12-01): the period rolls over on
+  its due date (anchor += N), its credits don't carry over, and the miss shows red/yellow in the stoplight; a missed
+  area's status/ratio still uses the real days since he finished it so it keeps being suggested. Open credits count
+  until the due day (`daysLeft = dueIn + 1`). Before the first finish, credits use a sliding N-day window. `walk` keeps each period's anchor; `AreaStatus.scheduled` (days since the anchor, negative
   after an early finish) drives `ratio` and `dueIn`; `days` stays the real days since he last finished it.
   Insights' on-track % uses the same anchors (`Stats.resetAnchors`). Same in `pwa/logic.js` (every-N-days mode). An area-only log
   ("upper") is a full reset. `AreaStatus.creditsShort` / `daysLeft` / `dueIn` feed the Next tab's

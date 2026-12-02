@@ -134,15 +134,28 @@
       const w = this.walk(a);
       const reset = w.resets.length ? w.resets[w.resets.length - 1] : null;
       let open = w.open;
-      // On a rest day, credits whose last chance was the day before can't be completed any more.
-      const cutoff = todayS - target + (isRest ? 1 : 0);
-      while (open.length && this.scheduleDay(open[0][0]) <= cutoff) open.shift();
+      let anchor = w.anchor;
+      let missed = w.missed;
+      if (anchor != null) {
+        // On schedule (as Recommend.kt): a missed period rolls over on its due date; its credits don't carry over.
+        if (todayS > anchor + target) {
+          missed = true;
+          while (todayS > anchor + target) anchor += target;
+          open = open.filter((x) => this.scheduleDay(x[0]) >= anchor);
+        }
+      } else {
+        // Never finished yet: a sliding every-N-days window.
+        // On a rest day, credits whose last chance was the day before can't be completed any more.
+        const cutoff = todayS - target + (isRest ? 1 : 0);
+        while (open.length && this.scheduleDay(open[0][0]) <= cutoff) open.shift();
+      }
       const days = reset == null ? null : todayS - this.scheduleDay(reset);
-      // Fixed rhythm (as Recommend.kt): due dates count from the period's anchor, not the day he finished.
-      const scheduled = w.anchors.length ? todayS - w.anchors[w.anchors.length - 1] : null;
+      const scheduled = anchor == null ? null : todayS - anchor;
       const partialCredits = open.reduce((t, x) => t + x[1], 0);
-      const partialDays = open.length ? todayS - this.scheduleDay(open[0][0]) : null;
-      const ratio = scheduled == null ? 9 : scheduled / target;
+      // Open credits count until the period's due day (inclusive), so daysLeft = dueIn + 1.
+      const partialDays = !open.length ? null : scheduled != null ? scheduled - 1 : todayS - this.scheduleDay(open[0][0]);
+      // After a missed period, status follows the real days since he finished it; the due date follows the schedule.
+      const ratio = scheduled == null ? 9 : (missed && days != null ? days : scheduled) / target;
       const status = days == null || ratio >= 2 ? "OVERDUE" : ratio >= 1 ? "DUE" : ratio >= 0.75 ? "SOON" : "FRESH";
       return {
         area: a, days, partialDays, partialCredits, ratio, status, restToday: isRest,
@@ -188,19 +201,27 @@
     const resets = [];
     const anchors = [];
     let anchor = null;
+    let missed = false;
     let open = [];
     for (const [day, credit] of this.byArea[a.id] || []) {
       const dayS = this.scheduleDay(day);
-      while (open.length && this.scheduleDay(open[0][0]) <= dayS - target) open.shift();
+      if (anchor == null) {
+        // Before the first finish: credits add up within a sliding every-N-days window.
+        while (open.length && this.scheduleDay(open[0][0]) <= dayS - target) open.shift();
+      } else if (dayS > anchor + target) {
+        // Missed the due day: the schedule rolls on; the missed period's credits don't carry over.
+        while (dayS > anchor + target) anchor += target;
+        open = []; missed = true;
+      }
       open.push([day, credit]);
       if (open.reduce((t, x) => t + x[1], 0) >= need) {
         // Finished early: the next period starts one day before the old due date (as Recommend.kt). On time or late: today.
         const due = anchor == null ? null : anchor + target;
         anchor = due != null && dayS < due ? due - 1 : dayS;
-        resets.push(day); anchors.push(anchor); open = [];
+        resets.push(day); anchors.push(anchor); open = []; missed = false;
       }
     }
-    return { resets, anchors, open };
+    return { resets, anchors, open, anchor, missed };
   };
   /** Credits per area for one day. The same movement logged twice that day counts once. */
   Stats.prototype.creditsFor = function (s) {

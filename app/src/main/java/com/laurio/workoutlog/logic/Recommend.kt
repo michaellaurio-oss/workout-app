@@ -18,9 +18,9 @@ data class LastDone(val date: String, val groups: List<SetGroup>, val note: Stri
  * counting starts over from zero after it (so the same credits never count twice).
  * [days] = days since the last reset (null = never). [partialCredits] = credits collected since then
  * that are still inside the period as of today; [partialDays] = days since the oldest of those.
- * Finishing early pulls the schedule forward by just one day (his call, 2026-12-01; it was 0 days from
- * 2026-11-25): the next period starts the day before the old due date. On time or late, it starts the day he
- * finished (so a late period never makes him catch up). [scheduled] = days since that anchor (negative after an early finish);
+ * Schedule (his calls, 2026-12-01): finishing before the due day starts the next period the day before it;
+ * finishing on the due day starts it that day. Missing the due day doesn't move the schedule: the period rolls
+ * over on its due date and its credits don't carry over (the miss shows in Insights' stoplight). [scheduled] = days since that anchor (negative after an early finish);
  * it drives [ratio] and [dueIn], while [days] stays the real days since he last finished the area.
  */
 data class AreaStatus(
@@ -94,14 +94,31 @@ class Stats(val data: AppData, val today: LocalDate = LocalDate.now()) {
             val w = walk(a)
             val open = w.open
             val reset: Long? = w.resets.lastOrNull()
-            // On a rest day, credits whose last chance was the day before can't be completed any more.
-            val cutoff = todayS - target + if (isRest) 1 else 0
-            while (open.isNotEmpty() && scheduleDay(open.first().first) <= cutoff) open.removeFirst()
+            var anchor = w.anchor
+            var missed = w.missed
+            if (anchor != null) {
+                // On schedule: a period he missed rolls over on its due date; its credits don't carry over.
+                if (todayS > anchor + target) {
+                    missed = true
+                    while (todayS > anchor!! + target) anchor += target
+                    val start = anchor
+                    open.removeAll { scheduleDay(it.first) < start }
+                }
+            } else {
+                // Never finished yet: credits add up within a sliding every-N-days window.
+                // On a rest day, credits whose last chance was the day before can't be completed any more.
+                val cutoff = todayS - target + if (isRest) 1 else 0
+                while (open.isNotEmpty() && scheduleDay(open.first().first) <= cutoff) open.removeFirst()
+            }
             val days = reset?.let { (todayS - scheduleDay(it)).toInt() }
-            val scheduled = w.anchors.lastOrNull()?.let { (todayS - it).toInt() }
+            val scheduled = anchor?.let { (todayS - it).toInt() }
             val partialCredits = open.sumOf { it.second }
-            val partialDays = open.firstOrNull()?.let { (todayS - scheduleDay(it.first)).toInt() }
-            val ratio = if (scheduled == null) 9.0 else scheduled.toDouble() / target
+            // Open credits count until the period's due day (inclusive), so daysLeft = dueIn + 1.
+            val partialDays = if (open.isEmpty()) null
+                else scheduled?.let { it - 1 } ?: (todayS - scheduleDay(open.first().first)).toInt()
+            // After a missed period the area stays as due as the real days since he finished it, so it keeps
+            // being suggested; the due date (dueIn) still follows the schedule.
+            val ratio = if (scheduled == null) 9.0 else (if (missed && days != null) days else scheduled).toDouble() / target
             val status = when {
                 days == null || ratio >= 2 -> Status.OVERDUE
                 ratio >= 1 -> Status.DUE
@@ -116,7 +133,8 @@ class Stats(val data: AppData, val today: LocalDate = LocalDate.now()) {
      * Walks an area's credits oldest day first. Returns every day its credits reached the credits
      * needed (its clock reset), oldest first, and the credits still open after the last day.
      */
-    private class Walk(val resets: List<Long>, val anchors: List<Long>, val open: ArrayDeque<Pair<Long, Double>>)
+    /** [anchor] = the schedule day the current period started, after any missed periods up to the last credit. */
+    private class Walk(val resets: List<Long>, val anchors: List<Long>, val open: ArrayDeque<Pair<Long, Double>>, val anchor: Long?, val missed: Boolean)
 
     private fun walk(a: Area): Walk {
         val target = a.target.coerceAtLeast(1)
@@ -124,22 +142,33 @@ class Stats(val data: AppData, val today: LocalDate = LocalDate.now()) {
         val resets = mutableListOf<Long>()
         val anchors = mutableListOf<Long>()
         var anchor: Long? = null
+        var missed = false
         val open = ArrayDeque<Pair<Long, Double>>()
         for ((day, credit) in byArea[a.id].orEmpty()) {
             val dayS = scheduleDay(day)
-            while (open.isNotEmpty() && scheduleDay(open.first().first) <= dayS - target) open.removeFirst()
+            if (anchor == null) {
+                // Before the first finish: credits add up within a sliding every-N-days window.
+                while (open.isNotEmpty() && scheduleDay(open.first().first) <= dayS - target) open.removeFirst()
+            } else if (dayS > anchor + target) {
+                // Missed the due day: the schedule rolls on regardless (his call, 2026-12-01); the missed
+                // period's credits don't carry over. Insights' stoplight shows the miss.
+                while (dayS > anchor!! + target) anchor += target
+                open.clear()
+                missed = true
+            }
             open.addLast(day to credit)
             if (open.sumOf { it.second } >= need) {
-                // Finished early: the next period starts one day before the old due date (his call, 2026-12-01).
-                // On time or late: it starts the day he finished.
+                // Finished before the due day: the next period starts the day before it (his call, 2026-12-01).
+                // On the due day, or the first time: it starts that day.
                 val due = anchor?.plus(target)
                 anchor = if (due != null && dayS < due) due - 1 else dayS
                 resets.add(day)
                 anchors.add(anchor)
                 open.clear()
+                missed = false
             }
         }
-        return Walk(resets, anchors, open)
+        return Walk(resets, anchors, open, anchor, missed)
     }
 
     /** Credits [areaId] got per day (epoch day, rest days left out), oldest first. Used by Insights' stoplight. */
