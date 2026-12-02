@@ -30,7 +30,9 @@ Explain build and install steps plainly; he is not a day-to-day Android develope
 - Recommendation (`Stats.focus`): up to 3 strength areas at/over target and not worked in the last day,
   topped up to 2 with ones at >= 75% of target, plus Conditioning/Mobility when due. The cards (and the All areas
   list) are shown **soonest deadline first** (`Stats.byDeadline`: open credits' `daysLeft`, else `dueIn`; never done
-  first; ties by ratio), his call 2026-11-25. Which areas are picked still goes by ratio.
+  first; ties by ratio; one scale, 0 = today), his call 2026-11-25. Which areas are picked still goes by ratio, but any area
+  whose deadline is today always gets a card too (past the cap, or worked yesterday; his call 2026-12-01). Cardio/mobility
+  cards sort together with the strength ones.
   When nothing is due, the Next tab shows every area instead (`Stats.allByRest`), longest since worked
   first, so the one he did most recently is at the bottom; areas last done the same day go soonest deadline first.
 - Each movement has `measures` (from `Measure.ALL`: sets, reps, weight, time, band, resistance, speed,

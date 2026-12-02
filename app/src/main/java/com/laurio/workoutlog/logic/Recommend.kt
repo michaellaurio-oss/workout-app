@@ -209,7 +209,9 @@ class Stats(val data: AppData, val today: LocalDate = LocalDate.now()) {
         for (s in strength) if (picked.size < 2 && s !in picked && s.ratio >= 0.75 && rested(s)) picked.add(s)
         val extras = active().filter { it.area.kind != "strength" && it.ratio >= 1 }.sortedByDescending { it.ratio }
         // Which areas is decided by how due they are; all the cards (cardio/mobility too) go soonest deadline first.
-        return byDeadline(picked + extras)
+        // Anything whose deadline is today always gets a card, even past the cap or worked yesterday (his call, 2026-12-01).
+        val dueToday = active().filter { deadlineDays(it) == 0 && it !in picked && it !in extras }
+        return byDeadline(picked + extras + dueToday)
     }
 
     /**
@@ -221,7 +223,8 @@ class Stats(val data: AppData, val today: LocalDate = LocalDate.now()) {
 
     private fun deadlineDays(s: AreaStatus): Int {
         val left = s.daysLeft
-        if (left != null && s.partialCredits > 0) return left
+        // Days until the deadline, 0 = today: open credits last through daysLeft - 1, same scale as dueIn.
+        if (left != null && s.partialCredits > 0) return left - 1
         return s.dueIn ?: Int.MIN_VALUE
     }
 
