@@ -194,9 +194,9 @@
       while (open.length && this.scheduleDay(open[0][0]) <= dayS - target) open.shift();
       open.push([day, credit]);
       if (open.reduce((t, x) => t + x[1], 0) >= need) {
-        // Fixed rhythm: early keeps the old due date as the start of the next period; on time or late starts it today.
+        // Finished early: the next period starts one day before the old due date (as Recommend.kt). On time or late: today.
         const due = anchor == null ? null : anchor + target;
-        anchor = due != null && dayS < due ? due : dayS;
+        anchor = due != null && dayS < due ? due - 1 : dayS;
         resets.push(day); anchors.push(anchor); open = [];
       }
     }

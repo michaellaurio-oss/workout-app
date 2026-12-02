@@ -18,9 +18,9 @@ data class LastDone(val date: String, val groups: List<SetGroup>, val note: Stri
  * counting starts over from zero after it (so the same credits never count twice).
  * [days] = days since the last reset (null = never). [partialCredits] = credits collected since then
  * that are still inside the period as of today; [partialDays] = days since the oldest of those.
- * Fixed rhythm (his call, 2026-11-25): finishing early doesn't pull the schedule forward. The next due date
- * counts from the old due date when he finished early, or from the day he finished when late (so a late
- * period never makes him catch up). [scheduled] = days since that anchor (negative after an early finish);
+ * Finishing early pulls the schedule forward by just one day (his call, 2026-12-01; it was 0 days from
+ * 2026-11-25): the next period starts the day before the old due date. On time or late, it starts the day he
+ * finished (so a late period never makes him catch up). [scheduled] = days since that anchor (negative after an early finish);
  * it drives [ratio] and [dueIn], while [days] stays the real days since he last finished the area.
  */
 data class AreaStatus(
@@ -130,9 +130,10 @@ class Stats(val data: AppData, val today: LocalDate = LocalDate.now()) {
             while (open.isNotEmpty() && scheduleDay(open.first().first) <= dayS - target) open.removeFirst()
             open.addLast(day to credit)
             if (open.sumOf { it.second } >= need) {
-                // Fixed rhythm: early keeps the old due date as the start of the next period; on time or late starts it today.
+                // Finished early: the next period starts one day before the old due date (his call, 2026-12-01).
+                // On time or late: it starts the day he finished.
                 val due = anchor?.plus(target)
-                anchor = if (due != null && dayS < due) due else dayS
+                anchor = if (due != null && dayS < due) due - 1 else dayS
                 resets.add(day)
                 anchors.add(anchor)
                 open.clear()
