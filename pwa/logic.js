@@ -251,7 +251,7 @@
       .sort((a, b) => b.ratio - a.ratio || (this.weekly ? longest(a, b) : 0));
     // Every N days (as Recommend.kt): the cards are shown soonest deadline first. Weekly goals all end Saturday,
     // so there the order stays most behind first.
-    if (!this.weekly) return this.byDeadline(picked).concat(this.byDeadline(extras));
+    if (!this.weekly) return this.byDeadline(picked.concat(extras));
     return picked.concat(extras);
   };
   /** Soonest deadline first (the day open credits run out, else days until due; never done first), then most overdue. */
