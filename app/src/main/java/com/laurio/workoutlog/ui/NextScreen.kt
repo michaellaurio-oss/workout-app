@@ -202,9 +202,9 @@ private fun RestingCard(st: AreaStatus, vm: AppViewModel) {
 private fun RoutineCard(list: List<Movement>, stats: Stats, vm: AppViewModel) {
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
         Column(Modifier.padding(16.dp)) {
-            Text("EVERY SESSION", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            Text("FAVORITES", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
             Text(
-                "Your routine. Mark movements \"Do every session\" on the Exercises tab to add them here.",
+                "Always shown here. Mark movements \"Favorite\" on the Exercises tab to add them.",
                 style = MaterialTheme.typography.bodySmall, color = Muted,
             )
             Spacer(Modifier.height(6.dp))

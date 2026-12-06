@@ -40,9 +40,9 @@ Explain build and install steps plainly; he is not a day-to-day Android develope
   weight in lb, time stored in seconds) plus a free note. Time is typed in minutes for cardio
   (`Exercise.timeInMinutes`: Conditioning, or measures speed/incline/resistance), seconds otherwise; "1:30" works in both.
   New picks are pre-filled with what he did last time.
-- **Every session** card at the top of Next: movements with `Exercise.everySession` (his routine; Asian squats
-  is his warmup). Always shown whatever is due, and left out of the area cards. Set per movement on the Exercises
-  tab ("Do every session"), or column F in the LIST tab.
+- **Favorites** card at the top of Next (renamed from "Every session", his call 2026-12-06; the data field is still
+  `Exercise.everySession`, so backups keep working): his routine; Asian squats is his warmup. Always shown whatever is due, and left out of the area cards. Set per movement on the Exercises
+  tab ("Favorite"), or column F in the LIST tab.
   Catalog upgrades keep it on if either the list or his own setting has it on.
 - `Exercise.pinned`: always first in its area's list (slam balls, his main cardio). `Exercise.months`: months it's
   offered (paddleboarding Jun–Sep); out of season it's left off Next and the Log search but stays in History and

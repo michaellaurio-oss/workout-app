@@ -227,7 +227,7 @@ private fun AreaCard(
                         val sub = listOfNotNull(
                             e.equip.takeIf { it.isNotBlank() },
                             e.measures.joinToString(" / ") { Measure.name(it).lowercase() },
-                            if (e.everySession) "every session" else null,
+                            if (e.everySession) "favorite" else null,
                             if (e.pinned) "always first" else null,
                             formatMonths(e.months).ifEmpty { null },
                             e.areas.drop(1).takeIf { it.isNotEmpty() }?.let { also -> "also " + also.joinToString { areaNames[it] ?: it } },
@@ -321,7 +321,7 @@ private fun ExerciseDialog(
                 }
                 Text("Routine", style = MaterialTheme.typography.labelLarge, color = Muted)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Chip("Do every session", selected = every) { every = !every }
+                    Chip("Favorite", selected = every) { every = !every }
                     Chip("Always first in its area", selected = pinned) { pinned = !pinned }
                 }
                 Text(

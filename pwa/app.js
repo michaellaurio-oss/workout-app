@@ -180,8 +180,8 @@
         "Movements are listed oldest first, so the ones you haven't done in a while are on top. Tick what you do, then tap Log.")));
     if (routine.length) {
       out.push(h("section", { class: "card" },
-        h("div", { class: "card-head" }, h("h2", { class: "card-title" }, "Every session")),
-        h("div", { class: "sub small" }, "Your routine. Turn on \"Do every session\" for a movement on the Exercises tab to add it here."),
+        h("div", { class: "card-head" }, h("h2", { class: "card-title" }, "Favorites")),
+        h("div", { class: "sub small" }, "Always shown here. Turn on \"Favorite\" for a movement on the Exercises tab to add it."),
         routine.map((m) => movementRow(m, st))));
     }
     for (const s of cards) out.push(focusCard(s, st));
@@ -516,7 +516,7 @@
           items.map((e) => h("div", { class: "row tap", onclick: () => editExercise(e) },
             h("div", { class: "grow" }, h("div", null, e.name),
               h("div", { class: "sub small" }, [e.equip, e.areas.length > 1 ? "also " + e.areas.slice(1).map(areaLabel).join(", ") : "",
-                e.measures.map(WL.measureName).join(" / "), e.everySession ? "every session" : "", e.pinned ? "always first" : "",
+                e.measures.map(WL.measureName).join(" / "), e.everySession ? "favorite" : "", e.pinned ? "always first" : "",
                 WL.formatMonths(e.months)].filter(Boolean).join(" · "))),
             videoBtn(e)))));
       }
@@ -590,7 +590,7 @@
         h("label", { class: "field" }, "Main area (1 credit)", main),
         h("div", { class: "field" }, h("span", { class: "sub small" }, "Also works (½ credit each)"), also),
         h("div", { class: "field" }, h("span", { class: "sub small" }, "What you log"), measures),
-        toggle("everySession", "Do every session", "Shown at the top of Next, whatever is due (a warmup, say)."),
+        toggle("everySession", "Favorite", "Shown at the top of Next, whatever is due (a warmup, say)."),
         toggle("pinned", "Always first", "Top of its area's list."),
         h("div", { class: "field" }, h("span", { class: "sub small" }, "Season (none = all year)"), months),
         h("label", { class: "field" }, "Instruction video link", video),
