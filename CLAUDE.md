@@ -53,6 +53,10 @@ Explain build and install steps plainly; he is not a day-to-day Android develope
 - **Move down** on each Next area card (`MoveDownButton`): rest an area for Today / 2 / 3 days (`Area.restUntil`,
   last rest day; e.g. a strain). Resting areas are left out of `Stats.focus`/`allByRest` (so another area is
   suggested), shown dimmed under "Moved down" with "Bring back" (`RestingCard`), and return on their own after.
+- Tapping an area card's **header** on Next (name, goal line) opens `AreaHistoryDialog` (`ui/PeriodDialog.kt`; his
+  request, 2026-12-06, moved there from Insights the same day): this period and the 3 before it (`areaHistory` in
+  Insights.kt, from `Stats.periods`, his real periods), each with dates, Done / Missed / So far and credits, and per
+  day the movements that counted (+1 / +½) or an area-only log.
 - Next tab's **All areas** list: tapping an area jumps to its card above (and expands it), or opens its card
   right under the row if it isn't one of the cards (`openArea` in `NextScreen`).
 - Exercises tab has a **search** box (name or equipment); areas with no match are hidden while searching.
@@ -73,9 +77,7 @@ Explain build and install steps plainly; he is not a day-to-day Android develope
   his real periods (`Stats.periodCredits`, 2026-12-06 code review): a period ends when he finishes it (early or on time)
   or on its due day if missed (`Walk.rollTo`), so every miss gets its own square,
   then for a 4 wk / 8 wk / All window: each area's
-  % of days on track with its every-N-days target, best first (same credit rules as Next; injury days left out); tapping an
-  area there opens `AreaHistoryDialog` (his request, 2026-12-06; `Insights.areaHistory` from `Stats.periods`): its real
-  periods newest first, each with dates, Done / Missed / So far and credits, and per day the movements that counted (+1 / +½), most-done
+  % of days on track with its every-N-days target, best first (same credit rules as Next; injury days left out), most-done
   movements, and movements not done in 30+ days, most recent first (plus never-done). Tapping a movement there or in History opens
   `ProgressDialog`: heaviest weight per day (else most reps, else longest time) with the best marked, plus every day logged.
 

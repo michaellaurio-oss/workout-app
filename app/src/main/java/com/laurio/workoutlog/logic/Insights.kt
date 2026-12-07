@@ -135,23 +135,6 @@ class Insights(val data: AppData, val today: LocalDate = LocalDate.now()) {
         AreaStoplight(a, List(count - past.size) { Period(null, false) } + past + Period(all.last() / need, current = true))
     }
 
-    /**
-     * What he did in [area], grouped by its real periods, newest first: each period's dates, credits and status,
-     * and per day the movements that counted (1 credit main area, ½ also-works) or an area-only log.
-     */
-    fun areaHistory(area: Area): List<PeriodHistory> = stats.periods(area).reversed().map { p ->
-        PeriodHistory(p, p.days.sortedDescending().map { day ->
-            val date = LocalDate.ofEpochDay(day).toString()
-            val sessions = data.sessions.filter { it.date == date }
-            val moves = sessions.flatMap { it.items }.map { it.ex }.distinct().mapNotNull { id ->
-                val e = stats.exById[id] ?: return@mapNotNull null
-                val i = e.areas.distinct().indexOf(area.id)
-                if (i < 0) null else e.name to (if (i == 0) MAIN_CREDIT else ALSO_CREDIT)
-            }.sortedWith(compareByDescending<Pair<String, Double>> { it.second }.thenBy { it.first })
-            PeriodDay(date, moves, areaOnly = sessions.any { area.id in it.areas })
-        })
-    }
-
     /** Each area's share of days on schedule in the window, best first. */
     fun balance(windowDays: Int?): List<AreaBalance> {
         val start = windowStart(windowDays)?.toEpochDay() ?: return emptyList()
@@ -272,3 +255,22 @@ fun progressFor(data: AppData, exId: String): Progress {
 data class PeriodDay(val date: String, val moves: List<Pair<String, Double>>, val areaOnly: Boolean)
 
 data class PeriodHistory(val period: AreaPeriod, val days: List<PeriodDay>)
+
+/**
+ * What he did in [area], grouped by its real periods, newest first (the current one, then up to [previous] before it):
+ * each period's dates, credits and status, and per day the movements that counted (1 credit main area, ½ also works)
+ * or an area-only log. Shown when he taps an area card's header on the Next tab.
+ */
+fun areaHistory(stats: Stats, area: Area, previous: Int = 3): List<PeriodHistory> =
+    stats.periods(area).takeLast(previous + 1).reversed().map { p ->
+        PeriodHistory(p, p.days.sortedDescending().map { day ->
+            val date = LocalDate.ofEpochDay(day).toString()
+            val sessions = stats.data.sessions.filter { it.date == date }
+            val moves = sessions.flatMap { it.items }.map { it.ex }.distinct().mapNotNull { id ->
+                val e = stats.exById[id] ?: return@mapNotNull null
+                val i = e.areas.distinct().indexOf(area.id)
+                if (i < 0) null else e.name to (if (i == 0) MAIN_CREDIT else ALSO_CREDIT)
+            }.sortedWith(compareByDescending<Pair<String, Double>> { it.second }.thenBy { it.first })
+            PeriodDay(date, moves, areaOnly = sessions.any { area.id in it.areas })
+        })
+    }

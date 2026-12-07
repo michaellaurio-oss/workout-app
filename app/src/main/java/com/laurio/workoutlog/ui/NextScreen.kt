@@ -130,20 +130,24 @@ fun NextScreen(data: AppData, vm: AppViewModel) {
 @Composable
 private fun FocusCard(st: AreaStatus, stats: Stats, vm: AppViewModel, open: Boolean, onToggleOpen: () -> Unit) {
     val list = stats.movements(st.area.id)
+    var showHistory by remember { mutableStateOf(false) }
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
         Column(Modifier.padding(16.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            // Tapping the header shows what he's done this period and the 3 before it.
+            Column(Modifier.fillMaxWidth().clickable { showHistory = true }) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        st.area.label.uppercase(), modifier = Modifier.weight(1f),
+                        style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold,
+                    )
+                    StatusPill(st.status)
+                }
                 Text(
-                    st.area.label.uppercase(), modifier = Modifier.weight(1f),
-                    style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold,
+                    goalText(st, stats.today), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold,
+                    color = statusColors(st.status).first,
                 )
-                StatusPill(st.status)
+                Text(whyText(st), style = MaterialTheme.typography.bodySmall, color = Muted)
             }
-            Text(
-                goalText(st, stats.today), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold,
-                color = statusColors(st.status).first,
-            )
-            Text(whyText(st), style = MaterialTheme.typography.bodySmall, color = Muted)
             Spacer(Modifier.height(6.dp))
             if (list.isEmpty()) {
                 Text("No movements here yet. Add some on the Exercises tab.", color = Muted)
@@ -161,6 +165,7 @@ private fun FocusCard(st: AreaStatus, stats: Stats, vm: AppViewModel, open: Bool
             }
         }
     }
+    if (showHistory) AreaHistoryDialog(stats, st.area) { showHistory = false }
 }
 
 /** "Move down" with a choice of how long, for an area he can't train right now. */

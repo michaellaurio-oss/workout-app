@@ -50,16 +50,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.laurio.workoutlog.data.AppData
-import com.laurio.workoutlog.data.Area
 import com.laurio.workoutlog.logic.AreaBalance
 import com.laurio.workoutlog.logic.AreaStoplight
 import com.laurio.workoutlog.logic.DayCell
 import com.laurio.workoutlog.logic.DayKind
 import com.laurio.workoutlog.logic.Insights
-import com.laurio.workoutlog.logic.PeriodHistory
-import com.laurio.workoutlog.logic.PeriodKind
-import com.laurio.workoutlog.logic.formatCredits
-import com.laurio.workoutlog.logic.shortDate
 import com.laurio.workoutlog.logic.Progress
 import com.laurio.workoutlog.logic.ProgressMetric
 import com.laurio.workoutlog.logic.Status
@@ -91,7 +86,6 @@ fun InsightsScreen(data: AppData, today: java.time.LocalDate) {
     var windowIx by rememberSaveable { mutableStateOf(1) }
     var showNever by rememberSaveable { mutableStateOf(false) }
     var progressId by rememberSaveable { mutableStateOf<String?>(null) }
-    var historyAreaId by rememberSaveable { mutableStateOf<String?>(null) }
     val window = WINDOWS[windowIx].second
     val balance = remember(ins, window) { ins.balance(window) }
     val most = remember(ins, window) { ins.mostDone(window) }
@@ -157,10 +151,10 @@ fun InsightsScreen(data: AppData, today: java.time.LocalDate) {
                 SectionLabel("Areas on schedule")
                 InsightCard {
                     Text(
-                        "Share of days each area was on track with its every-N-days target. Best first. Tap an area to see what you did each period.",
+                        "Share of days each area was on track with its every-N-days target. Best first.",
                         style = MaterialTheme.typography.bodySmall, color = Muted,
                     )
-                    balance.forEach { b -> BalanceRow(b) { historyAreaId = b.area.id } }
+                    balance.forEach { BalanceRow(it) }
                 }
             }
         }
@@ -227,9 +221,6 @@ fun InsightsScreen(data: AppData, today: java.time.LocalDate) {
     }
 
     progressId?.let { id -> ProgressDialog(data, id) { progressId = null } }
-    historyAreaId?.let { id ->
-        data.areas.firstOrNull { it.id == id }?.let { a -> AreaHistoryDialog(ins, a) { historyAreaId = null } }
-    }
 }
 
 @Composable
@@ -293,13 +284,13 @@ private fun StoplightRow(s: AreaStoplight) {
 }
 
 @Composable
-private fun BalanceRow(b: AreaBalance, onClick: () -> Unit) {
+private fun BalanceRow(b: AreaBalance) {
     val color = when {
         b.onTimePct >= 80 -> statusColors(Status.FRESH).first
         b.onTimePct >= 50 -> statusColors(Status.SOON).first
         else -> statusColors(Status.OVERDUE).first
     }
-    Column(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 4.dp)) {
+    Column(Modifier.padding(vertical = 4.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(b.area.label, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
             Text("${b.onTimePct}%", style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Bold, color = color)
@@ -367,64 +358,6 @@ private fun Heatmap(weeks: List<List<DayCell>>) {
             Text("Injury", style = MaterialTheme.typography.labelSmall, color = Muted)
             Box(Modifier.size(10.dp).clip(RoundedCornerShape(2.dp)).background(cs.outline))
             Text("Other", style = MaterialTheme.typography.labelSmall, color = Muted)
-        }
-    }
-}
-
-private val rangeFmt = DateTimeFormatter.ofPattern("MMM d")
-
-/** What he did in one area, grouped by its real every-N-days periods, newest first. */
-@Composable
-private fun AreaHistoryDialog(ins: Insights, area: Area, onDismiss: () -> Unit) {
-    val history = remember(ins, area) { ins.areaHistory(area) }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(area.label) },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(
-                    "Every ${area.target} days, ${formatCredits(area.credits)} credits. Newest period first.",
-                    style = MaterialTheme.typography.bodySmall, color = Muted,
-                )
-                history.forEachIndexed { i, h ->
-                    if (i > 0) HorizontalDivider()
-                    PeriodBlock(h)
-                }
-            }
-        },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Close") } },
-    )
-}
-
-@Composable
-private fun PeriodBlock(h: PeriodHistory) {
-    val p = h.period
-    val f = if (p.need > 0) p.credits / p.need else 1.0
-    val got = "${formatCredits(p.credits)} of ${formatCredits(p.need)}"
-    val (label, color) = when (p.kind) {
-        PeriodKind.DONE -> "Done · $got" to LightGreen
-        PeriodKind.MISSED -> "Missed · $got" to if (f >= 0.5) LightYellow else LightRed
-        PeriodKind.CURRENT -> "So far · $got" to MaterialTheme.colorScheme.primary
-    }
-    val range = if (p.from == p.to) p.to.format(rangeFmt) else "${p.from.format(rangeFmt)} – ${p.to.format(rangeFmt)}"
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                if (p.kind == PeriodKind.CURRENT) "$range (now)" else range,
-                Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold,
-            )
-            Text(label, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold, color = color)
-        }
-        if (h.days.isEmpty()) Text("Nothing logged", style = MaterialTheme.typography.bodySmall, color = Muted)
-        h.days.forEach { d ->
-            Text(shortDate(d.date), style = MaterialTheme.typography.bodySmall, color = Muted)
-            if (d.areaOnly) Text("Logged as the whole area (full credit)", style = MaterialTheme.typography.bodyMedium)
-            d.moves.forEach { (name, credit) ->
-                Row {
-                    Text(name, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-                    Text(if (credit >= 1.0) "+1" else "+½", style = MaterialTheme.typography.bodySmall, color = Muted)
-                }
-            }
         }
     }
 }
