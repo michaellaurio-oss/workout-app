@@ -50,6 +50,13 @@ const val MAIN_CREDIT = 1.0
 const val ALSO_CREDIT = 0.5
 
 /** Everything the screens derive from the log: last time per movement and how due each area is. */
+enum class PeriodKind { DONE, MISSED, CURRENT }
+
+/** One every-N-days period of an area: [from]..[to] (calendar days), credits got vs [need], and the days that earned them. */
+data class AreaPeriod(
+    val from: LocalDate, val to: LocalDate, val credits: Double, val need: Double, val kind: PeriodKind, val days: List<Long>,
+)
+
 class Stats(val data: AppData, val today: LocalDate = LocalDate.now()) {
     val exById: Map<String, Exercise> = data.exercises.associateBy { it.id }
     val lastEx = HashMap<String, LastDone>()
@@ -130,11 +137,14 @@ class Stats(val data: AppData, val today: LocalDate = LocalDate.now()) {
      * [closed] = credits each finished or missed period got, oldest first (the first is the one that ended at his
      * first finish), for Insights' stoplight.
      */
+    /** A finished ([done]) or missed period: the days that earned its credits, and the day it ended. */
+    private class ClosedPeriod(val days: List<Long>, val credits: Double, val endDay: Long, val done: Boolean)
+
     private class Walk {
         val resets = mutableListOf<Long>()
         val anchors = mutableListOf<Long>()
         val open = ArrayDeque<Pair<Long, Double>>()
-        val closed = mutableListOf<Double>()
+        val closed = mutableListOf<ClosedPeriod>()
         var anchor: Long? = null
         var missed = false
     }
@@ -147,7 +157,7 @@ class Stats(val data: AppData, val today: LocalDate = LocalDate.now()) {
     private fun Walk.rollTo(dayS: Long, target: Int, restOnDue: Boolean = false) {
         var a = anchor ?: return
         while (dayS > a + target || (restOnDue && dayS == a + target)) {
-            closed.add(open.sumOf { it.second })
+            closed.add(ClosedPeriod(open.map { it.first }, open.sumOf { it.second }, calendarDay(a + target), done = false))
             open.clear()
             a += target
             missed = true
@@ -176,7 +186,7 @@ class Stats(val data: AppData, val today: LocalDate = LocalDate.now()) {
                 w.anchor = anchor
                 w.resets.add(day)
                 w.anchors.add(anchor)
-                w.closed.add(w.open.sumOf { it.second })
+                w.closed.add(ClosedPeriod(w.open.map { it.first }, w.open.sumOf { it.second }, day, done = true))
                 w.open.clear()
                 w.missed = false
             }
@@ -193,8 +203,39 @@ class Stats(val data: AppData, val today: LocalDate = LocalDate.now()) {
      * For Insights' stoplight: credits each of [a]'s real periods got, oldest first, the last being the current
      * one (as of today). A period ends when he finishes it (early or on time) or on its due day if he missed it.
      */
-    fun periodCredits(a: Area): List<Double> =
-        walkToToday(a).closed + (areas.firstOrNull { it.area.id == a.id }?.partialCredits ?: 0.0)
+    fun periodCredits(a: Area): List<Double> = periods(a).map { it.credits }
+
+    /**
+     * [a]'s real periods, oldest first, the last being the current one: dates, credits, and the days that earned
+     * them. Periods before his first finish of the area aren't included (the first ends at that finish).
+     */
+    fun periods(a: Area): List<AreaPeriod> {
+        val w = walkToToday(a)
+        val todayDay = today.toEpochDay()
+        val out = mutableListOf<AreaPeriod>()
+        var prevEnd: Long? = null
+        for (c in w.closed) {
+            val from = prevEnd?.plus(1) ?: c.days.firstOrNull() ?: c.endDay
+            out.add(AreaPeriod(LocalDate.ofEpochDay(from), LocalDate.ofEpochDay(c.endDay), c.credits, a.credits,
+                if (c.done) PeriodKind.DONE else PeriodKind.MISSED, c.days))
+            prevEnd = c.endDay
+        }
+        val status = areas.firstOrNull { it.area.id == a.id }
+        // The current period's credits as the Next tab counts them (before a first finish: the sliding window).
+        val cur = w.open.map { it.first }.let { days ->
+            if (w.anchor != null) days else days.filter { scheduleDay(it) > scheduleDay(todayDay) - a.target.coerceAtLeast(1) }
+        }
+        val from = prevEnd?.plus(1) ?: cur.firstOrNull() ?: todayDay
+        out.add(AreaPeriod(LocalDate.ofEpochDay(minOf(from, todayDay)), today, status?.partialCredits ?: 0.0, a.credits, PeriodKind.CURRENT, cur))
+        return out
+    }
+
+    /** The calendar day of schedule day [s]: the first day that isn't a rest day with that schedule day. */
+    private fun calendarDay(s: Long): Long {
+        var e = s
+        while (scheduleDay(e) < s || isRestDay(e)) e++
+        return e
+    }
 
     /** Every day [a] counted as worked (its clock reset), as epoch days, oldest first. */
     fun resetDays(a: Area): List<Long> = walk(a).resets

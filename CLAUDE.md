@@ -73,7 +73,9 @@ Explain build and install steps plainly; he is not a day-to-day Android develope
   his real periods (`Stats.periodCredits`, 2026-12-06 code review): a period ends when he finishes it (early or on time)
   or on its due day if missed (`Walk.rollTo`), so every miss gets its own square,
   then for a 4 wk / 8 wk / All window: each area's
-  % of days on track with its every-N-days target, best first (same credit rules as Next; injury days left out), most-done
+  % of days on track with its every-N-days target, best first (same credit rules as Next; injury days left out); tapping an
+  area there opens `AreaHistoryDialog` (his request, 2026-12-06; `Insights.areaHistory` from `Stats.periods`): its real
+  periods newest first, each with dates, Done / Missed / So far and credits, and per day the movements that counted (+1 / +½), most-done
   movements, and movements not done in 30+ days, most recent first (plus never-done). Tapping a movement there or in History opens
   `ProgressDialog`: heaviest weight per day (else most reps, else longest time) with the best marked, plus every day logged.
 
