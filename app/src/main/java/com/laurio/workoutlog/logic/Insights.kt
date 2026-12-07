@@ -124,30 +124,15 @@ class Insights(val data: AppData, val today: LocalDate = LocalDate.now()) {
     }
 
     /**
-     * Stoplight: each area's last [count] every-N-days periods plus the current one. Periods line up with the
-     * fixed rhythm: periods are a target long, counted from the last anchor (or ending today if the area was
-     * never done); the current one is the period holding today. A period is (from, to] in schedule days, so the day he
-     * finished an area counts toward the period it finished. Areas in their usual order.
+     * Stoplight: each area's last [count] every-N-days periods plus the current one, from his real periods
+     * ([Stats.periodCredits]): a period ends when he finishes it, early or on time, or on its due day if he missed it,
+     * so a miss always gets its own square. Periods before his first finish of the area show as gray. Areas in their usual order.
      */
-    fun stoplight(count: Int = 10): List<AreaStoplight> {
-        val todayS = stats.scheduleDay(todayDay)
-        val firstS = firstDay?.let { stats.scheduleDay(it.toEpochDay()) } ?: todayS
-        return data.areas.map { a ->
-            val t = a.target.coerceAtLeast(1).toLong()
-            // The current period is the one holding today: step from the last anchor in whole periods
-            // (forward when overdue, back when he finished early and the next period hasn't started yet).
-            val anchor = stats.resetAnchors(a).lastOrNull()?.second ?: todayS
-            val start = anchor + Math.floorDiv(todayS - anchor - 1, t) * t
-            val credits = stats.creditDays(a.id).map { stats.scheduleDay(it.first) to it.second }
-            fun earned(from: Long, to: Long) = credits.filter { it.first > from && it.first <= to }.sumOf { it.second }
-            val need = a.credits.coerceAtLeast(0.5)
-            val past = (count downTo 1).map { k ->
-                val from = start - k * t
-                val to = from + t
-                Period(if (to < firstS) null else earned(from, to) / need, current = false)
-            }
-            AreaStoplight(a, past + Period(earned(start, start + t) / need, current = true))
-        }
+    fun stoplight(count: Int = 10): List<AreaStoplight> = data.areas.map { a ->
+        val need = a.credits.coerceAtLeast(0.5)
+        val all = stats.periodCredits(a)
+        val past = all.dropLast(1).takeLast(count).map { Period(it / need, current = false) }
+        AreaStoplight(a, List(count - past.size) { Period(null, false) } + past + Period(all.last() / need, current = true))
     }
 
     /** Each area's share of days on schedule in the window, best first. */

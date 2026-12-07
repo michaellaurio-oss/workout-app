@@ -19,7 +19,7 @@ Explain build and install steps plainly; he is not a day-to-day Android develope
   earlier** (his call, 2026-12-01; from 2026-11-25 to then it was a fixed rhythm, 0 days earlier): finishing early
   starts the next period the day before the old due date. On time or late, it starts the day he finished
   (no catch-up). **Missing the due day doesn't move the schedule** (his call, 2026-12-01): the period rolls over on
-  its due date (anchor += N), its credits don't carry over, and the miss shows red/yellow in the stoplight; a missed
+  its due date (anchor += N), its credits (due day included) don't carry over, a rest day right after the due day rolls it too, and the miss shows red/yellow in the stoplight; a missed
   area's status/ratio still uses the real days since he finished it so it keeps being suggested. Open credits count
   until the due day (`daysLeft = dueIn + 1`). Before the first finish, credits use a sliding N-day window. `walk` keeps each period's anchor; `AreaStatus.scheduled` (days since the anchor, negative
   after an early finish) drives `ratio` and `dueIn`; `days` stays the real days since he last finished it.
@@ -69,8 +69,9 @@ Explain build and install steps plainly; he is not a day-to-day Android develope
 - **Insights tab** (`ui/InsightsScreen.kt`): this week / avg per week (last 8 full weeks; a day counts if it has movements or areas, or tag "workout" = old log day with no details) / streak (weeks in a
   row with 3+ workouts; injury weeks skipped), 17-week heatmap, a **Last 10 periods** stoplight (his request,
   2026-11-27; `Insights.stoplight`, `StoplightRow`): per area, 10 every-N-days periods plus the current one (outlined),
-  green = all credits needed, yellow = half or more, red = less, gray = before the log; periods are `target` long,
-  aligned to the fixed-rhythm anchor, (from, to] so the finishing day counts for the period it finished,
+  green = all credits needed, yellow = half or more, red = less, gray = before his first finish of the area; squares are
+  his real periods (`Stats.periodCredits`, 2026-12-06 code review): a period ends when he finishes it (early or on time)
+  or on its due day if missed (`Walk.rollTo`), so every miss gets its own square,
   then for a 4 wk / 8 wk / All window: each area's
   % of days on track with its every-N-days target, best first (same credit rules as Next; injury days left out), most-done
   movements, and movements not done in 30+ days, most recent first (plus never-done). Tapping a movement there or in History opens

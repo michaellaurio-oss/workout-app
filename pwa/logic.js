@@ -137,11 +137,13 @@
       let anchor = w.anchor;
       let missed = w.missed;
       if (anchor != null) {
-        // On schedule (as Recommend.kt): a missed period rolls over on its due date; its credits don't carry over.
-        if (todayS > anchor + target) {
+        // On schedule (as Recommend.kt): a missed period rolls over on its due date; its credits (due day included)
+        // don't carry over. A rest day right after the due day can't earn that period anything either.
+        const rolls = () => todayS > anchor + target || (isRest && todayS === anchor + target);
+        if (rolls()) {
           missed = true;
-          while (todayS > anchor + target) anchor += target;
-          open = open.filter((x) => this.scheduleDay(x[0]) >= anchor);
+          while (rolls()) anchor += target;
+          open = [];
         }
       } else {
         // Never finished yet: a sliding every-N-days window.

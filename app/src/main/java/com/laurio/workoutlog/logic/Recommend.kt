@@ -91,20 +91,12 @@ class Stats(val data: AppData, val today: LocalDate = LocalDate.now()) {
         val isRest = isRestDay(today.toEpochDay())
         areas = data.areas.map { a ->
             val target = a.target.coerceAtLeast(1)
-            val w = walk(a)
+            val w = walkToToday(a)
             val open = w.open
             val reset: Long? = w.resets.lastOrNull()
-            var anchor = w.anchor
-            var missed = w.missed
-            if (anchor != null) {
-                // On schedule: a period he missed rolls over on its due date; its credits don't carry over.
-                if (todayS > anchor + target) {
-                    missed = true
-                    while (todayS > anchor!! + target) anchor += target
-                    val start = anchor
-                    open.removeAll { scheduleDay(it.first) < start }
-                }
-            } else {
+            val anchor = w.anchor
+            val missed = w.missed
+            if (anchor == null) {
                 // Never finished yet: credits add up within a sliding every-N-days window.
                 // On a rest day, credits whose last chance was the day before can't be completed any more.
                 val cutoff = todayS - target + if (isRest) 1 else 0
@@ -133,46 +125,76 @@ class Stats(val data: AppData, val today: LocalDate = LocalDate.now()) {
      * Walks an area's credits oldest day first. Returns every day its credits reached the credits
      * needed (its clock reset), oldest first, and the credits still open after the last day.
      */
-    /** [anchor] = the schedule day the current period started, after any missed periods up to the last credit. */
-    private class Walk(val resets: List<Long>, val anchors: List<Long>, val open: ArrayDeque<Pair<Long, Double>>, val anchor: Long?, val missed: Boolean)
+    /**
+     * [anchor] = the schedule day the current period started (after any missed periods); [open] = credits toward it.
+     * [closed] = credits each finished or missed period got, oldest first (the first is the one that ended at his
+     * first finish), for Insights' stoplight.
+     */
+    private class Walk {
+        val resets = mutableListOf<Long>()
+        val anchors = mutableListOf<Long>()
+        val open = ArrayDeque<Pair<Long, Double>>()
+        val closed = mutableListOf<Double>()
+        var anchor: Long? = null
+        var missed = false
+    }
+
+    /**
+     * Missed the due day: the schedule rolls on regardless (his call, 2026-12-01). Each period whose due day is
+     * before [dayS] closes with the credits it got (none after the first), which don't carry over. [restOnDue]:
+     * [dayS] is a rest day right after the due day, so nothing more can be earned for that period either.
+     */
+    private fun Walk.rollTo(dayS: Long, target: Int, restOnDue: Boolean = false) {
+        var a = anchor ?: return
+        while (dayS > a + target || (restOnDue && dayS == a + target)) {
+            closed.add(open.sumOf { it.second })
+            open.clear()
+            a += target
+            missed = true
+        }
+        anchor = a
+    }
 
     private fun walk(a: Area): Walk {
         val target = a.target.coerceAtLeast(1)
         val need = a.credits - 1e-9
-        val resets = mutableListOf<Long>()
-        val anchors = mutableListOf<Long>()
-        var anchor: Long? = null
-        var missed = false
-        val open = ArrayDeque<Pair<Long, Double>>()
+        val w = Walk()
         for ((day, credit) in byArea[a.id].orEmpty()) {
             val dayS = scheduleDay(day)
-            if (anchor == null) {
+            if (w.anchor == null) {
                 // Before the first finish: credits add up within a sliding every-N-days window.
-                while (open.isNotEmpty() && scheduleDay(open.first().first) <= dayS - target) open.removeFirst()
-            } else if (dayS > anchor + target) {
-                // Missed the due day: the schedule rolls on regardless (his call, 2026-12-01); the missed
-                // period's credits don't carry over. Insights' stoplight shows the miss.
-                while (dayS > anchor!! + target) anchor += target
-                open.clear()
-                missed = true
+                while (w.open.isNotEmpty() && scheduleDay(w.open.first().first) <= dayS - target) w.open.removeFirst()
+            } else {
+                w.rollTo(dayS, target)
             }
-            open.addLast(day to credit)
-            if (open.sumOf { it.second } >= need) {
+            w.open.addLast(day to credit)
+            if (w.open.sumOf { it.second } >= need) {
                 // Finished before the due day: the next period starts the day before it (his call, 2026-12-01).
                 // On the due day, or the first time: it starts that day.
-                val due = anchor?.plus(target)
-                anchor = if (due != null && dayS < due) due - 1 else dayS
-                resets.add(day)
-                anchors.add(anchor)
-                open.clear()
-                missed = false
+                val due = w.anchor?.plus(target)
+                val anchor = if (due != null && dayS < due) due - 1 else dayS
+                w.anchor = anchor
+                w.resets.add(day)
+                w.anchors.add(anchor)
+                w.closed.add(w.open.sumOf { it.second })
+                w.open.clear()
+                w.missed = false
             }
         }
-        return Walk(resets, anchors, open, anchor, missed)
+        return w
     }
 
-    /** Credits [areaId] got per day (epoch day, rest days left out), oldest first. Used by Insights' stoplight. */
-    fun creditDays(areaId: String): List<Pair<Long, Double>> = byArea[areaId].orEmpty()
+    /** [walk], then rolled on to today (a rest day right after a due day can't earn that period anything). */
+    private fun walkToToday(a: Area): Walk = walk(a).apply {
+        rollTo(scheduleDay(today.toEpochDay()), a.target.coerceAtLeast(1), restOnDue = isRestDay(today.toEpochDay()))
+    }
+
+    /**
+     * For Insights' stoplight: credits each of [a]'s real periods got, oldest first, the last being the current
+     * one (as of today). A period ends when he finishes it (early or on time) or on its due day if he missed it.
+     */
+    fun periodCredits(a: Area): List<Double> =
+        walkToToday(a).closed + (areas.firstOrNull { it.area.id == a.id }?.partialCredits ?: 0.0)
 
     /** Every day [a] counted as worked (its clock reset), as epoch days, oldest first. */
     fun resetDays(a: Area): List<Long> = walk(a).resets
