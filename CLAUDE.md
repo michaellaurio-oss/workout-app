@@ -19,8 +19,9 @@ Explain build and install steps plainly; he is not a day-to-day Android develope
   earlier** (his call, 2026-12-01; from 2026-11-25 to then it was a fixed rhythm, 0 days earlier): finishing early
   starts the next period the day before the old due date. On time or late, it starts the day he finished
   (no catch-up). **Missing the due day doesn't move the schedule** (his call, 2026-12-01): the period rolls over on
-  its due date (anchor += N), its credits (due day included) don't carry over, a rest day right after the due day rolls it too, and the miss shows red/yellow in the stoplight; a missed
-  area's status/ratio still uses the real days since he finished it so it keeps being suggested. Open credits count
+  its due date (anchor += N), its credits (due day included) don't carry over, a rest day right after the due day rolls it too, and the miss shows red/yellow in the stoplight; the status label and bar
+  follow the deadline (`ratio`; his call, 2026-12-07), while picking the Next cards uses `AreaStatus.pickRatio`, which after
+  a missed period is the real days since he finished it, so a missed area keeps being suggested. Open credits count
   until the due day (`daysLeft = dueIn + 1`). Before the first finish, credits use a sliding N-day window. `walk` keeps each period's anchor; `AreaStatus.scheduled` (days since the anchor, negative
   after an early finish) drives `ratio` and `dueIn`; `days` stays the real days since he last finished it.
   Insights' on-track % uses the same anchors (`Stats.resetAnchors`). Same in `pwa/logic.js` (every-N-days mode). An area-only log

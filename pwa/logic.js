@@ -157,10 +157,12 @@
       // Open credits count until the period's due day (inclusive), so daysLeft = dueIn + 1.
       const partialDays = !open.length ? null : scheduled != null ? scheduled - 1 : todayS - this.scheduleDay(open[0][0]);
       // After a missed period, status follows the real days since he finished it; the due date follows the schedule.
-      const ratio = scheduled == null ? 9 : (missed && days != null ? days : scheduled) / target;
+      // The label follows the deadline; after a miss, picking still uses the real days since he finished (as Recommend.kt).
+      const ratio = scheduled == null ? 9 : scheduled / target;
+      const pickRatio = missed && days != null ? days / target : ratio;
       const status = days == null || ratio >= 2 ? "OVERDUE" : ratio >= 1 ? "DUE" : ratio >= 0.75 ? "SOON" : "FRESH";
       return {
-        area: a, days, partialDays, partialCredits, ratio, status, restToday: isRest,
+        area: a, days, partialDays, partialCredits, ratio, pickRatio, status, restToday: isRest,
         creditsShort: Math.max(0, a.credits - partialCredits),
         daysLeft: partialDays == null ? null : target - partialDays,
         dueIn: scheduled == null ? null : target - scheduled, scheduled,
@@ -244,13 +246,14 @@
   /** Up to 3 strength areas due (not worked yesterday/today), topped up to 2 with ones coming due, plus cardio/mobility when due. */
   Stats.prototype.focus = function () {
     const rested = (s) => (s.days == null ? 99 : s.days) >= 2;
+    const pr = (s) => (s.pickRatio != null ? s.pickRatio : s.ratio); // weekly mode has no pickRatio
     const longest = (a, b) => (b.days == null ? 1e9 : b.days) - (a.days == null ? 1e9 : a.days);
     const strength = this.active().filter((s) => s.area.kind === "strength")
-      .sort((a, b) => b.ratio - a.ratio || (this.weekly ? longest(a, b) : 0));
-    const picked = strength.filter((s) => s.ratio >= 1 && rested(s)).slice(0, 3);
-    for (const s of strength) if (picked.length < 2 && !picked.includes(s) && s.ratio >= 0.75 && rested(s)) picked.push(s);
-    const extras = this.active().filter((s) => s.area.kind !== "strength" && s.ratio >= 1)
-      .sort((a, b) => b.ratio - a.ratio || (this.weekly ? longest(a, b) : 0));
+      .sort((a, b) => pr(b) - pr(a) || (this.weekly ? longest(a, b) : 0));
+    const picked = strength.filter((s) => pr(s) >= 1 && rested(s)).slice(0, 3);
+    for (const s of strength) if (picked.length < 2 && !picked.includes(s) && pr(s) >= 0.75 && rested(s)) picked.push(s);
+    const extras = this.active().filter((s) => s.area.kind !== "strength" && pr(s) >= 1)
+      .sort((a, b) => pr(b) - pr(a) || (this.weekly ? longest(a, b) : 0));
     // Every N days (as Recommend.kt): the cards are shown soonest deadline first. Weekly goals all end Saturday,
     // so there the order stays most behind first.
     if (!this.weekly) {

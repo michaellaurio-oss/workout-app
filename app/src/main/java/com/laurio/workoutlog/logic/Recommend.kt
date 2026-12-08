@@ -33,6 +33,9 @@ data class AreaStatus(
     /** Today is a rest day: it doesn't count, so deadlines move out a day. */
     val restToday: Boolean = false,
     val scheduled: Int? = days,
+    /** How due it is for picking the Next cards: [ratio], except after a missed period it's the real days since he
+     *  finished it, so a missed area keeps being suggested. The label and bar use [ratio] (the deadline). */
+    val pickRatio: Double = ratio,
 ) {
     /** Credits still missing for the next reset. */
     val creditsShort: Double get() = (area.credits - partialCredits).coerceAtLeast(0.0)
@@ -117,14 +120,16 @@ class Stats(val data: AppData, val today: LocalDate = LocalDate.now()) {
                 else scheduled?.let { it - 1 } ?: (todayS - scheduleDay(open.first().first)).toInt()
             // After a missed period the area stays as due as the real days since he finished it, so it keeps
             // being suggested; the due date (dueIn) still follows the schedule.
-            val ratio = if (scheduled == null) 9.0 else (if (missed && days != null) days else scheduled).toDouble() / target
+            // The label and bar follow the deadline (his call, 2026-12-07: two areas both due tomorrow show alike).
+            val ratio = if (scheduled == null) 9.0 else scheduled.toDouble() / target
+            val pickRatio = if (missed && days != null) days.toDouble() / target else ratio
             val status = when {
                 days == null || ratio >= 2 -> Status.OVERDUE
                 ratio >= 1 -> Status.DUE
                 ratio >= 0.75 -> Status.SOON
                 else -> Status.FRESH
             }
-            AreaStatus(a, days, partialDays, partialCredits, ratio, status, isRest, scheduled)
+            AreaStatus(a, days, partialDays, partialCredits, ratio, status, isRest, scheduled, pickRatio)
         }
     }
 
@@ -267,10 +272,10 @@ class Stats(val data: AppData, val today: LocalDate = LocalDate.now()) {
      */
     fun focus(): List<AreaStatus> {
         val rested = { s: AreaStatus -> (s.days ?: 99) >= 2 }
-        val strength = active().filter { it.area.kind == "strength" }.sortedByDescending { it.ratio }
-        val picked = strength.filter { it.ratio >= 1 && rested(it) }.take(3).toMutableList()
-        for (s in strength) if (picked.size < 2 && s !in picked && s.ratio >= 0.75 && rested(s)) picked.add(s)
-        val extras = active().filter { it.area.kind != "strength" && it.ratio >= 1 }.sortedByDescending { it.ratio }
+        val strength = active().filter { it.area.kind == "strength" }.sortedByDescending { it.pickRatio }
+        val picked = strength.filter { it.pickRatio >= 1 && rested(it) }.take(3).toMutableList()
+        for (s in strength) if (picked.size < 2 && s !in picked && s.pickRatio >= 0.75 && rested(s)) picked.add(s)
+        val extras = active().filter { it.area.kind != "strength" && it.pickRatio >= 1 }.sortedByDescending { it.pickRatio }
         // Which areas is decided by how due they are; all the cards (cardio/mobility too) go soonest deadline first.
         // Anything whose deadline is today always gets a card, even past the cap or worked yesterday (his call, 2026-12-01).
         val dueToday = active().filter { deadlineDays(it) == 0 && it !in picked && it !in extras }
