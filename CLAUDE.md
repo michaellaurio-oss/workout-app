@@ -66,7 +66,8 @@ Explain build and install steps plainly; he is not a day-to-day Android develope
   window and deadlines, so every clock pauses a day without losing a day. Anything logged on a rest day stays in
   History but gives no credits (and isn't a workout in Insights). After use the button hides for 3 days (the rest
   day + 2); on the rest day it shows "Rest day today" with Undo.
-- Area-only logs (`Session.areas`) exist for days he just writes "upper"/"lower".
+- Area-only logs (`Session.areas`) exist for days he just writes "upper"/"lower". History shows each as its own row
+  ("Area only (full credit)") with an ✕ to remove it (`deleteArea`), like a movement (2026-12-10).
 - **Log tab date** (`AppViewModel.logDate`): back to today after Save workout, after an area-only log, and whenever the
   day changes (`refreshToday`), even if he'd set an earlier day (2026-12-10: a Conditioning tap landed on Dec 7). The
   area-only buttons say which date they log to, in red when it isn't today.

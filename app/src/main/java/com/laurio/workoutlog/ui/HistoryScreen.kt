@@ -35,6 +35,7 @@ import com.laurio.workoutlog.logic.shortDate
 private sealed interface Pending {
     data class Day(val date: String) : Pending
     data class Line(val date: String, val index: Int, val name: String) : Pending
+    data class AreaLine(val date: String, val areaId: String, val name: String) : Pending
 }
 
 @Composable
@@ -79,11 +80,18 @@ fun HistoryScreen(data: AppData, vm: AppViewModel) {
                                 }
                             }
                         }
-                        if (s.areas.isNotEmpty()) {
-                            Text(
-                                "Areas: " + s.areas.joinToString { areaNames[it] ?: it },
-                                style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(vertical = 4.dp),
-                            )
+                        // Area-only logs ("upper"), one row each like the movements, so each can be removed.
+                        s.areas.forEach { areaId ->
+                            val name = areaNames[areaId] ?: areaId
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(name, style = MaterialTheme.typography.bodyLarge)
+                                    Text("Area only (full credit)", style = MaterialTheme.typography.bodySmall, color = Muted)
+                                }
+                                IconButton(onClick = { pending = Pending.AreaLine(s.date, areaId, name) }) {
+                                    Icon(Icons.Filled.Close, contentDescription = "Remove $name", tint = Muted)
+                                }
+                            }
                         }
                         if (s.note.isNotBlank()) Text(s.note, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(bottom = 4.dp))
                         if (s.raw.isNotBlank()) {
@@ -113,6 +121,13 @@ fun HistoryScreen(data: AppData, vm: AppViewModel) {
             title = { Text("Remove ${p.name}?") },
             text = { Text("Removes it from ${prettyDate(p.date)} only.") },
             confirmButton = { TextButton(onClick = { vm.deleteItem(p.date, p.index); pending = null }) { Text("Remove") } },
+            dismissButton = { TextButton(onClick = { pending = null }) { Text("Keep") } },
+        )
+        is Pending.AreaLine -> AlertDialog(
+            onDismissRequest = { pending = null },
+            title = { Text("Remove ${p.name}?") },
+            text = { Text("Removes the area-only entry from ${prettyDate(p.date)} only.") },
+            confirmButton = { TextButton(onClick = { vm.deleteArea(p.date, p.areaId); pending = null }) { Text("Remove") } },
             dismissButton = { TextButton(onClick = { pending = null }) { Text("Keep") } },
         )
         null -> {}

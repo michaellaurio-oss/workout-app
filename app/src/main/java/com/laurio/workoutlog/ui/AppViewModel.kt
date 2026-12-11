@@ -248,6 +248,15 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         })
     }
 
+    /** Removes an area-only entry ("upper") from one day; the day goes if nothing else is left. */
+    fun deleteArea(date: String, areaId: String) = change("Removed from ${prettyDate(date)}") { d ->
+        d.copy(sessions = d.sessions.mapNotNull { s ->
+            if (s.date != date) return@mapNotNull s
+            val left = s.copy(areas = s.areas.filter { it != areaId })
+            if (left.items.isEmpty() && left.areas.isEmpty() && left.note.isBlank() && left.raw.isBlank()) null else left
+        })
+    }
+
     // ---- exercise list and areas ----
 
     fun setTarget(areaId: String, days: Int) = change { d ->
