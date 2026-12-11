@@ -219,9 +219,9 @@
       }
       open.push([day, credit]);
       if (open.reduce((t, x) => t + x[1], 0) >= need) {
-        // Finished early: the next period starts one day before the old due date (as Recommend.kt). On time or late: today.
+        // Finished early: the next period starts on the old due date, a fixed rhythm (as Recommend.kt). On time or late: today.
         const due = anchor == null ? null : anchor + target;
-        anchor = due != null && dayS < due ? due - 1 : dayS;
+        anchor = due != null && dayS < due ? due : dayS;
         resets.push(day); anchors.push(anchor); open = []; missed = false;
       }
     }
@@ -239,9 +239,10 @@
     return credits;
   };
   Stats.prototype.daysAgo = function (date) { return epochDay(this.today) - epochDay(date); };
-  Stats.prototype.active = function () { return this.areas.filter((s) => !isResting(s.area, this.today)); };
+  // The web app (weekly goals) has no Move down (his call, 2026-12-10), so an area moved down earlier isn't held back there.
+  Stats.prototype.active = function () { return this.weekly ? this.areas : this.areas.filter((s) => !isResting(s.area, this.today)); };
   Stats.prototype.resting = function () {
-    return this.areas.filter((s) => isResting(s.area, this.today)).sort((a, b) => (a.area.restUntil < b.area.restUntil ? -1 : 1));
+    return this.weekly ? [] : this.areas.filter((s) => isResting(s.area, this.today)).sort((a, b) => (a.area.restUntil < b.area.restUntil ? -1 : 1));
   };
   /** Up to 3 strength areas due (not worked yesterday/today), topped up to 2 with ones coming due, plus cardio/mobility when due. */
   Stats.prototype.focus = function () {

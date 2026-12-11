@@ -178,7 +178,7 @@ private fun MoveDownButton(label: String, onPick: (Int) -> Unit) {
             Text("Move down")
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            listOf(1 to "Today", 2 to "2 days", 3 to "3 days").forEach { (days, text) ->
+            listOf(1 to "1 day", 2 to "2 days", 3 to "3 days").forEach { (days, text) ->
                 DropdownMenuItem(text = { Text(text) }, onClick = { open = false; onPick(days) })
             }
         }

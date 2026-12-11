@@ -184,10 +184,10 @@ class Stats(val data: AppData, val today: LocalDate = LocalDate.now()) {
             }
             w.open.addLast(day to credit)
             if (w.open.sumOf { it.second } >= need) {
-                // Finished before the due day: the next period starts the day before it (his call, 2026-12-01).
-                // On the due day, or the first time: it starts that day.
+                // Finished before the due day: the next period starts on that due day, a fixed rhythm (his call,
+                // 2026-12-10; Dec 1-10 it started a day earlier). On the due day, late, or the first time: that day.
                 val due = w.anchor?.plus(target)
-                val anchor = if (due != null && dayS < due) due - 1 else dayS
+                val anchor = if (due != null && dayS < due) due else dayS
                 w.anchor = anchor
                 w.resets.add(day)
                 w.anchors.add(anchor)

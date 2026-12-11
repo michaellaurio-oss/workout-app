@@ -167,7 +167,6 @@
     const focus = st.focus();
     const allFresh = focus.length === 0;
     const cards = allFresh ? st.allByRest() : focus;
-    const resting = st.resting();
     const routine = st.everySession();
     const out = [];
 
@@ -185,16 +184,11 @@
         routine.map((m) => movementRow(m, st))));
     }
     for (const s of cards) out.push(focusCard(s, st));
-    if (resting.length) {
-      out.push(h("div", { class: "section" }, "Moved down"));
-      for (const s of resting) out.push(restingCard(s));
-    }
     if (!allFresh) {
       out.push(h("div", { class: "section" }, "All areas · credits short and when"));
       const list = h("div", { class: "card" });
       const cardIds = new Set(cards.map((s) => s.area.id));
       for (const s of st.areas.slice().sort((a, b) => b.ratio - a.ratio)) {
-        const resting = WL.isResting(s.area, today);
         list.append(h("div", { class: "arearow", onclick: () => {
           if (cardIds.has(s.area.id)) { expanded.add(s.area.id); scrollTo = "card-" + s.area.id; }
           else { openAreaId = openAreaId === s.area.id ? null : s.area.id; }
@@ -202,7 +196,7 @@
         } },
           h("span", { class: "name" }, s.area.label),
           targetBar(s),
-          h("span", { class: "short " + (resting ? "muted" : "s-" + s.status) }, resting ? "moved down" : WL.goalShort(s, today))));
+          h("span", { class: "short s-" + s.status }, WL.goalShort(s, today))));
         if (openAreaId === s.area.id && !cardIds.has(s.area.id)) list.append(focusCard(s, st, true));
       }
       out.push(list);
@@ -229,30 +223,8 @@
       (open ? list : list.slice(0, 4)).map((m) => movementRow(m, st)));
     const btns = h("div", { class: "btns" });
     if (list.length > 4) btns.append(h("button", { class: "btn text", onclick: () => { open ? expanded.delete(s.area.id) : expanded.add(s.area.id); render(); } }, open ? "Show fewer" : "Show all " + list.length));
-    btns.append(h("span", { class: "spacer" }), moveDown(s.area));
-    card.append(btns);
+    if (btns.childNodes.length) card.append(btns);
     return card;
-  }
-
-  function moveDown(area) {
-    const wrap = h("div", { class: "btns" });
-    const btn = h("button", { class: "btn text", onclick: () => {
-      wrap.replaceChildren(h("span", { class: "sub small" }, "Rest " + area.label + ":"),
-        ...[[1, "Today"], [2, "2 days"], [3, "3 days"]].map(([n, t]) => h("button", { class: "chip", onclick: () => {
-          area.restUntil = WL.addDays(today, n - 1); save(); render(); toast(area.label + " moved down.");
-        } }, t)),
-        h("button", { class: "btn text", onclick: () => render() }, "Cancel"));
-    } }, "⌄ Move down");
-    wrap.append(btn);
-    return wrap;
-  }
-
-  function restingCard(s) {
-    const back = s.area.restUntil === today ? "Back tomorrow" : "Resting through " + WL.weekday(s.area.restUntil);
-    return h("div", { class: "card dim" }, h("div", { class: "btns" },
-      h("div", null, h("div", { style: "font-weight:800;text-transform:uppercase" }, s.area.label), h("div", { class: "sub small" }, back)),
-      h("span", { class: "spacer" }),
-      h("button", { class: "btn text", onclick: () => { s.area.restUntil = ""; save(); render(); } }, "Bring back")));
   }
 
   function movementRow(m, st) {
@@ -702,7 +674,7 @@
   }
   function refreshToday() {
     const t = WL.todayStr();
-    if (t !== today) { if (logDate === today) logDate = t; today = t; render(); }
+    if (t !== today) { logDate = t; today = t; render(); }
   }
 
   document.getElementById("tabs").addEventListener("click", (ev) => {

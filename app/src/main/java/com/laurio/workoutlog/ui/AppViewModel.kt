@@ -131,13 +131,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /**
-     * Moves [today] to the real date when the day changes. The Log tab's date follows along unless
-     * he picked a different day on purpose.
+     * Moves [today] to the real date when the day changes. The Log tab's date goes back to today too, even if
+     * he had set it to an earlier day (his call, 2026-12-10: a Conditioning tap landed on a 3-day-old date).
      */
     fun refreshToday() {
         val now = LocalDate.now()
         if (now == today) return
-        if (logDate == today || logDate.isAfter(now)) logDate = now
+        logDate = now
         today = now
     }
 
@@ -219,6 +219,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         change("Logged $label for ${prettyDate(date)}") { d ->
             d.copy(sessions = mergeDay(d.sessions, date, emptyList(), listOf(areaId), ""))
         }
+        logDate = today
     }
 
     private fun mergeDay(list: List<Session>, date: String, items: List<Item>, areas: List<String>, note: String): List<Session> {

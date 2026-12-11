@@ -15,9 +15,8 @@ Explain build and install steps plainly; he is not a day-to-day Android develope
   each movement logged on a day gives 1 credit to its main area and 0.5 to each area it also works (same
   movement twice in a day counts once; `MAIN_CREDIT`, `ALSO_CREDIT`, `Stats.creditsFor`). Credits **add up
   across days within the area's every-N-days period**; the day they reach the area's credits needed resets
-  its clock, and counting restarts from zero (credits never count toward two resets). **Early finish = one day
-  earlier** (his call, 2026-12-01; from 2026-11-25 to then it was a fixed rhythm, 0 days earlier): finishing early
-  starts the next period the day before the old due date. On time or late, it starts the day he finished
+  its clock, and counting restarts from zero (credits never count toward two resets). **Early finish = fixed rhythm**
+  (his call, 2026-12-10; Dec 1–10 it started one day earlier): finishing early starts the next period on the old due date. On time or late, it starts the day he finished
   (no catch-up). **Missing the due day doesn't move the schedule** (his call, 2026-12-01): the period rolls over on
   its due date (anchor += N), its credits (due day included) don't carry over, a rest day right after the due day rolls it too, and the miss shows red/yellow in the stoplight; the status label and bar
   follow the deadline (`ratio`; his call, 2026-12-07), while picking the Next cards uses `AreaStatus.pickRatio`, which after
@@ -51,7 +50,8 @@ Explain build and install steps plainly; he is not a day-to-day Android develope
 - `Exercise.video`: instruction-video link; a ▶ button (`VideoButton` in `ui/Components.kt`) opens it on Next,
   in the Log card and on the Exercises tab. Editable in the movement dialog; kept from his data on upgrade if the
   list has none.
-- **Move down** on each Next area card (`MoveDownButton`): rest an area for Today / 2 / 3 days (`Area.restUntil`,
+- **Move down** on each Next area card (`MoveDownButton`, Android only; the web app has none since its goals are weekly,
+  his call 2026-12-10, and weekly mode ignores `restUntil`): rest an area for 1 / 2 / 3 days (`Area.restUntil`,
   last rest day; e.g. a strain). Resting areas are left out of `Stats.focus`/`allByRest` (so another area is
   suggested), shown dimmed under "Moved down" with "Bring back" (`RestingCard`), and return on their own after.
 - Tapping an area card's **header** on Next (name, goal line) opens `AreaHistoryDialog` (`ui/PeriodDialog.kt`; his
@@ -67,6 +67,9 @@ Explain build and install steps plainly; he is not a day-to-day Android develope
   History but gives no credits (and isn't a workout in Insights). After use the button hides for 3 days (the rest
   day + 2); on the rest day it shows "Rest day today" with Undo.
 - Area-only logs (`Session.areas`) exist for days he just writes "upper"/"lower".
+- **Log tab date** (`AppViewModel.logDate`): back to today after Save workout, after an area-only log, and whenever the
+  day changes (`refreshToday`), even if he'd set an earlier day (2026-12-10: a Conditioning tap landed on Dec 7). The
+  area-only buttons say which date they log to, in red when it isn't today.
 - Deleting a movement only ever hides it (`Exercise.hidden`; 2026-11-27, both apps): old workouts keep its name, and
   **Deleted movements** at the bottom of the Exercises tab lists them with **Bring back** (`restoreExercise`; web
   `deletedCard`, hidden while searching). `CatalogUpgrade` keeps a movement he deleted hidden (`hidden = list || his`).

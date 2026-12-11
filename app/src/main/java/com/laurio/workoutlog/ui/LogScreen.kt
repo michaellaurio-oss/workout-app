@@ -182,8 +182,10 @@ fun LogScreen(data: AppData, vm: AppViewModel, onSaved: () -> Unit) {
         item { Column {
             SectionLabel("Didn't track movements? Log an area only")
             Text(
-                "Tap an area to log it for the date above, like \"upper\" or \"lower\" in your old log.",
-                style = MaterialTheme.typography.bodySmall, color = Muted,
+                "Tap an area to log it for ${if (vm.logDate == today) "today" else prettyDate(vm.logDate.toString())}, like \"upper\" or \"lower\" in your old log.",
+                style = MaterialTheme.typography.bodySmall,
+                color = if (vm.logDate == today) Muted else MaterialTheme.colorScheme.error,
+                fontWeight = if (vm.logDate == today) null else FontWeight.Bold,
             )
         } }
         item {
