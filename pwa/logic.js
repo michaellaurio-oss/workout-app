@@ -58,7 +58,7 @@
   }
   function normItem(i) { return { ex: String(i.ex), groups: (i.groups || []).map(normGroup), note: i.note || i.detail || "" }; }
   function normSession(s) {
-    return { date: s.date, items: (s.items || []).map(normItem), areas: (s.areas || []).map(String), raw: s.raw || "", tag: s.tag || "", note: s.note || "" };
+    return { date: s.date, items: (s.items || []).map(normItem), areas: (s.areas || []).map(String), extras: (s.extras || []).map(String), raw: s.raw || "", tag: s.tag || "", note: s.note || "" };
   }
   /** Reads saved data or a backup (Android or web). Throws if it isn't Workout Log data. */
   function normData(o) {
@@ -235,6 +235,8 @@
       if (!e) continue;
       Array.from(new Set(e.areas)).forEach((a, i) => { credits[a] = (credits[a] || 0) + (i === 0 ? MAIN_CREDIT : ALSO_CREDIT); });
     }
+    // Unlisted movement logged as just its area (Android, 2026-12-10): 1 credit each. Old "upper" days: full credits.
+    for (const a of s.extras || []) credits[a] = (credits[a] || 0) + MAIN_CREDIT;
     for (const a of s.areas) credits[a] = Math.max(credits[a] || 0, this.needed[a] != null ? this.needed[a] : DEFAULT_CREDITS);
     return credits;
   };
@@ -325,7 +327,7 @@
     this.thisSunday = sundayOf(today);
   }
   /** A day counts as a workout if it has movements or areas, or an old "workout" tag. */
-  Insights.prototype.isWorkout = function (s) { return !!s && (s.items.length > 0 || s.areas.length > 0 || s.tag === "workout"); };
+  Insights.prototype.isWorkout = function (s) { return !!s && (s.items.length > 0 || s.areas.length > 0 || (s.extras || []).length > 0 || s.tag === "workout"); };
   Insights.prototype.isInjury = function (s) { return !!s && s.tag === "injury"; };
   /** One heatmap cell: kind workout / injury / rest / future, and level 1–3 by how many movements. */
   Insights.prototype.cell = function (date) {

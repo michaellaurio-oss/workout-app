@@ -180,9 +180,9 @@ fun LogScreen(data: AppData, vm: AppViewModel, onSaved: () -> Unit) {
         }
 
         item { Column {
-            SectionLabel("Didn't track movements? Log an area only")
+            SectionLabel("Movement not in your list? Log its area")
             Text(
-                "Tap an area to log it for ${if (vm.logDate == today) "today" else prettyDate(vm.logDate.toString())}, like \"upper\" or \"lower\" in your old log.",
+                "Each tap gives that area 1 credit for ${if (vm.logDate == today) "today" else prettyDate(vm.logDate.toString())}, like one movement. Tap twice for two.",
                 style = MaterialTheme.typography.bodySmall,
                 color = if (vm.logDate == today) Muted else MaterialTheme.colorScheme.error,
                 fontWeight = if (vm.logDate == today) null else FontWeight.Bold,

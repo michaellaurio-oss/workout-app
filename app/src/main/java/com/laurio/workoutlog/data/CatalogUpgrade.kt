@@ -61,7 +61,7 @@ object CatalogUpgrade {
         val sessions = remapped.map { s ->
             val seed = seedByDate[s.date]
             if (seed != null && s.raw.isNotBlank() && s.raw == seed.raw && s.items.size == seed.items.size) {
-                seed.copy(note = s.note)
+                seed.copy(note = s.note, extras = s.extras)
             } else s
         }
 

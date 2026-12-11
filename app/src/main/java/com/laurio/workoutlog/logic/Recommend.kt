@@ -260,6 +260,9 @@ class Stats(val data: AppData, val today: LocalDate = LocalDate.now()) {
                 credits[a] = (credits[a] ?: 0.0) + if (i == 0) MAIN_CREDIT else ALSO_CREDIT
             }
         }
+        // An unlisted movement logged as just its area: 1 credit each, like a movement whose main area it is.
+        for (a in s.extras) credits[a] = (credits[a] ?: 0.0) + MAIN_CREDIT
+        // Old days logged as just an area ("upper"): the area's full credits.
         for (a in s.areas) credits[a] = maxOf(credits[a] ?: 0.0, needed[a] ?: Area.DEFAULT_CREDITS)
         return credits
     }

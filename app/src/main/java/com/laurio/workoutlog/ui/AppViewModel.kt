@@ -212,17 +212,20 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         logDate = today
     }
 
-    /** Logs an area without specific movements, like "upper" in the old spreadsheet. */
+    /** Logs a movement that isn't in his list as just its area: 1 credit (his call, 2026-12-10). Can repeat. */
     fun logArea(areaId: String) {
         val date = logDate.toString()
         val label = _data.value?.areas?.firstOrNull { it.id == areaId }?.label ?: areaId
-        change("Logged $label for ${prettyDate(date)}") { d ->
-            d.copy(sessions = mergeDay(d.sessions, date, emptyList(), listOf(areaId), ""))
+        change("Logged 1 $label credit for ${prettyDate(date)}") { d ->
+            d.copy(sessions = mergeDay(d.sessions, date, emptyList(), emptyList(), "", extras = listOf(areaId)))
         }
         logDate = today
     }
 
-    private fun mergeDay(list: List<Session>, date: String, items: List<Item>, areas: List<String>, note: String): List<Session> {
+    private fun mergeDay(
+        list: List<Session>, date: String, items: List<Item>, areas: List<String>, note: String,
+        extras: List<String> = emptyList(),
+    ): List<Session> {
         val old = list.firstOrNull { it.date == date }
         val merged = Session(
             date = date,
@@ -231,6 +234,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             raw = old?.raw ?: "",
             tag = old?.tag ?: "",
             note = listOf(old?.note ?: "", note).filter { it.isNotBlank() }.joinToString(" · "),
+            extras = (old?.extras ?: emptyList()) + extras,
         )
         return (list.filter { it.date != date } + merged).sortedByDescending { it.date }
     }
@@ -244,7 +248,16 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         d.copy(sessions = d.sessions.mapNotNull { s ->
             if (s.date != date) return@mapNotNull s
             val left = s.copy(items = s.items.filterIndexed { i, _ -> i != index })
-            if (left.items.isEmpty() && left.areas.isEmpty() && left.note.isBlank() && left.raw.isBlank()) null else left
+            if (!left.hasWork && left.note.isBlank() && left.raw.isBlank()) null else left
+        })
+    }
+
+    /** Removes one unlisted-movement entry ([index] into that day's extras). */
+    fun deleteExtra(date: String, index: Int) = change("Removed from ${prettyDate(date)}") { d ->
+        d.copy(sessions = d.sessions.mapNotNull { s ->
+            if (s.date != date) return@mapNotNull s
+            val left = s.copy(extras = s.extras.filterIndexed { i, _ -> i != index })
+            if (!left.hasWork && left.note.isBlank() && left.raw.isBlank()) null else left
         })
     }
 
@@ -253,7 +266,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         d.copy(sessions = d.sessions.mapNotNull { s ->
             if (s.date != date) return@mapNotNull s
             val left = s.copy(areas = s.areas.filter { it != areaId })
-            if (left.items.isEmpty() && left.areas.isEmpty() && left.note.isBlank() && left.raw.isBlank()) null else left
+            if (!left.hasWork && left.note.isBlank() && left.raw.isBlank()) null else left
         })
     }
 

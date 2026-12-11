@@ -347,6 +347,7 @@
         s.items.map((it) => h("div", { class: "row tap", onclick: () => progress(it.ex) },
           h("div", { class: "grow" }, h("div", null, exName(it.ex)), h("div", { class: "sub small" }, WL.formatDetail(it.groups, it.note))))),
         s.areas.length ? h("div", { class: "sub" }, "Worked: " + s.areas.map(areaLabel).join(", ")) : null,
+        (s.extras || []).length ? h("div", { class: "sub" }, "Area only, 1 credit each: " + s.extras.map(areaLabel).join(", ")) : null,
         s.raw ? h("div", { class: "sub small" }, s.raw) : null,
         s.note ? h("div", { class: "sub small" }, s.note) : null);
       const del = h("div", { class: "btns" }, h("span", { class: "spacer" }), h("button", { class: "btn text danger", onclick: () => {

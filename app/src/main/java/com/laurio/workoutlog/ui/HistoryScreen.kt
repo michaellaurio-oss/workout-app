@@ -36,6 +36,7 @@ private sealed interface Pending {
     data class Day(val date: String) : Pending
     data class Line(val date: String, val index: Int, val name: String) : Pending
     data class AreaLine(val date: String, val areaId: String, val name: String) : Pending
+    data class ExtraLine(val date: String, val index: Int, val name: String) : Pending
 }
 
 @Composable
@@ -44,7 +45,7 @@ fun HistoryScreen(data: AppData, vm: AppViewModel) {
     val areaNames = remember(data) { data.areas.associate { it.id to it.label } }
     var pending by remember { mutableStateOf<Pending?>(null) }
     var progressId by remember { mutableStateOf<String?>(null) }
-    val days = data.sessions.filter { it.items.isNotEmpty() || it.areas.isNotEmpty() || it.tag.isNotBlank() || it.note.isNotBlank() }
+    val days = data.sessions.filter { it.hasWork || it.tag.isNotBlank() || it.note.isNotBlank() }
 
     LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item { ScreenTitle("History", "${days.size} days logged") }
@@ -86,9 +87,22 @@ fun HistoryScreen(data: AppData, vm: AppViewModel) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Column(Modifier.weight(1f)) {
                                     Text(name, style = MaterialTheme.typography.bodyLarge)
-                                    Text("Area only (full credit)", style = MaterialTheme.typography.bodySmall, color = Muted)
+                                    Text("Area only, whole workout (full credit)", style = MaterialTheme.typography.bodySmall, color = Muted)
                                 }
                                 IconButton(onClick = { pending = Pending.AreaLine(s.date, areaId, name) }) {
+                                    Icon(Icons.Filled.Close, contentDescription = "Remove $name", tint = Muted)
+                                }
+                            }
+                        }
+                        // Unlisted movements logged as just their area: 1 credit each.
+                        s.extras.forEachIndexed { i, areaId ->
+                            val name = areaNames[areaId] ?: areaId
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(name, style = MaterialTheme.typography.bodyLarge)
+                                    Text("Area only (1 credit)", style = MaterialTheme.typography.bodySmall, color = Muted)
+                                }
+                                IconButton(onClick = { pending = Pending.ExtraLine(s.date, i, name) }) {
                                     Icon(Icons.Filled.Close, contentDescription = "Remove $name", tint = Muted)
                                 }
                             }
@@ -128,6 +142,13 @@ fun HistoryScreen(data: AppData, vm: AppViewModel) {
             title = { Text("Remove ${p.name}?") },
             text = { Text("Removes the area-only entry from ${prettyDate(p.date)} only.") },
             confirmButton = { TextButton(onClick = { vm.deleteArea(p.date, p.areaId); pending = null }) { Text("Remove") } },
+            dismissButton = { TextButton(onClick = { pending = null }) { Text("Keep") } },
+        )
+        is Pending.ExtraLine -> AlertDialog(
+            onDismissRequest = { pending = null },
+            title = { Text("Remove ${p.name}?") },
+            text = { Text("Removes this 1-credit entry from ${prettyDate(p.date)} only.") },
+            confirmButton = { TextButton(onClick = { vm.deleteExtra(p.date, p.index); pending = null }) { Text("Remove") } },
             dismissButton = { TextButton(onClick = { pending = null }) { Text("Keep") } },
         )
         null -> {}

@@ -193,8 +193,10 @@ data class Item(val ex: String, val groups: List<SetGroup> = emptyList(), val no
 }
 
 /**
- * One day of training ([date] = yyyy-MM-dd). [areas] = areas logged without specific movements
- * (old entries like "upper"). [raw] = the original spreadsheet text, [tag] = trainer/injury/activity.
+ * One day of training ([date] = yyyy-MM-dd). [areas] = areas logged without specific movements on old days
+ * (entries like "upper"): each counts as the area's full credits. [extras] = area-only entries from the Log tab
+ * (2026-12-10): a movement that isn't in his list, 1 credit each to that area, repeats allowed.
+ * [raw] = the original spreadsheet text, [tag] = trainer/injury/activity.
  */
 data class Session(
     val date: String,
@@ -203,10 +205,14 @@ data class Session(
     val raw: String = "",
     val tag: String = "",
     val note: String = "",
+    val extras: List<String> = emptyList(),
 ) {
+    /** Anything logged that day besides a note: movements or area-only entries. */
+    val hasWork: Boolean get() = items.isNotEmpty() || areas.isNotEmpty() || extras.isNotEmpty()
+
     fun toJson(): JSONObject = JSONObject().put("date", date)
         .put("items", JSONArray().apply { items.forEach { put(it.toJson()) } })
-        .put("areas", JSONArray(areas)).put("raw", raw).put("tag", tag).put("note", note)
+        .put("areas", JSONArray(areas)).put("extras", JSONArray(extras)).put("raw", raw).put("tag", tag).put("note", note)
 
     companion object {
         fun fromJson(o: JSONObject): Session {
@@ -218,6 +224,7 @@ data class Session(
                 raw = o.optString("raw", ""),
                 tag = o.optString("tag", ""),
                 note = o.optString("note", ""),
+                extras = o.optJSONArray("extras").strings(),
             )
         }
     }

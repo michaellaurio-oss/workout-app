@@ -23,8 +23,8 @@ Explain build and install steps plainly; he is not a day-to-day Android develope
   a missed period is the real days since he finished it, so a missed area keeps being suggested. Open credits count
   until the due day (`daysLeft = dueIn + 1`). Before the first finish, credits use a sliding N-day window. `walk` keeps each period's anchor; `AreaStatus.scheduled` (days since the anchor, negative
   after an early finish) drives `ratio` and `dueIn`; `days` stays the real days since he last finished it.
-  Insights' on-track % uses the same anchors (`Stats.resetAnchors`). Same in `pwa/logic.js` (every-N-days mode). An area-only log
-  ("upper") is a full reset. `AreaStatus.creditsShort` / `daysLeft` / `dueIn` feed the Next tab's
+  Insights' on-track % uses the same anchors (`Stats.resetAnchors`). Same in `pwa/logic.js` (every-N-days mode). An old area-only day
+  ("upper", `Session.areas`) is a full reset; a Log-tab area entry (`Session.extras`) is 1 credit. `AreaStatus.creditsShort` / `daysLeft` / `dueIn` feed the Next tab's
   "Need 1 more credit by Thu (1 of 2 so far)" / "Need 2 credits · due in 2 days" (`goalText`, `goalShort`
   in `logic/Format.kt`).
 - Recommendation (`Stats.focus`): up to 3 strength areas at/over target and not worked in the last day,
@@ -66,8 +66,12 @@ Explain build and install steps plainly; he is not a day-to-day Android develope
   window and deadlines, so every clock pauses a day without losing a day. Anything logged on a rest day stays in
   History but gives no credits (and isn't a workout in Insights). After use the button hides for 3 days (the rest
   day + 2); on the rest day it shows "Rest day today" with Undo.
-- Area-only logs (`Session.areas`) exist for days he just writes "upper"/"lower". History shows each as its own row
-  ("Area only (full credit)") with an ✕ to remove it (`deleteArea`), like a movement (2026-12-10).
+- **Area-only entries** (his call, 2026-12-10): the Log tab's area buttons are for a movement that isn't in his list
+  (he doesn't want to add it): each tap adds the area to `Session.extras` = **1 credit** (like a main-area movement;
+  repeats allowed, `logArea`). Old days from his spreadsheet ("upper"/"lower") stay in `Session.areas` = the area's
+  full credits, so past periods don't change. History shows each as its own row ("Area only (1 credit)" / "Area only,
+  whole workout (full credit)") with an ✕ (`deleteExtra` / `deleteArea`). `CatalogUpgrade` keeps extras on refreshed
+  starter days. Web logic counts extras the same (from Android backups; the web app has no area buttons).
 - **Log tab date** (`AppViewModel.logDate`): back to today after Save workout, after an area-only log, and whenever the
   day changes (`refreshToday`), even if he'd set an earlier day (2026-12-10: a Conditioning tap landed on Dec 7). The
   area-only buttons say which date they log to, in red when it isn't today.

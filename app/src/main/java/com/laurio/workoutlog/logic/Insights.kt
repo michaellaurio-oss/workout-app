@@ -52,7 +52,7 @@ class Insights(val data: AppData, val today: LocalDate = LocalDate.now()) {
      * Rest days (Rest day button) never count, even if something was logged.
      */
     private fun isWorkout(s: Session?) =
-        s != null && !stats.isRestDay(LocalDate.parse(s.date).toEpochDay()) && (s.items.isNotEmpty() || s.areas.isNotEmpty() || s.tag.equals("workout", ignoreCase = true))
+        s != null && !stats.isRestDay(LocalDate.parse(s.date).toEpochDay()) && (s.hasWork || s.tag.equals("workout", ignoreCase = true))
     private fun isInjury(s: Session?) = s != null && !isWorkout(s) && s.tag.equals("injury", ignoreCase = true)
 
     fun cell(date: LocalDate): DayCell {
@@ -270,7 +270,8 @@ fun areaHistory(stats: Stats, area: Area, previous: Int = 3): List<PeriodHistory
                 val e = stats.exById[id] ?: return@mapNotNull null
                 val i = e.areas.distinct().indexOf(area.id)
                 if (i < 0) null else e.name to (if (i == 0) MAIN_CREDIT else ALSO_CREDIT)
-            }.sortedWith(compareByDescending<Pair<String, Double>> { it.second }.thenBy { it.first })
+            }.sortedWith(compareByDescending<Pair<String, Double>> { it.second }.thenBy { it.first }) +
+                sessions.flatMap { it.extras }.filter { it == area.id }.map { "Unlisted movement" to MAIN_CREDIT }
             PeriodDay(date, moves, areaOnly = sessions.any { area.id in it.areas })
         })
     }
