@@ -59,7 +59,6 @@ fun NextScreen(data: AppData, vm: AppViewModel) {
     val focus = remember(stats) { stats.focus() }
     val allFresh = focus.isEmpty()
     val cards = remember(stats) { if (allFresh) stats.allByRest() else focus }
-    val resting = remember(stats) { stats.resting() }
     val routine = remember(stats) { stats.everySession() }
     val expanded = remember { mutableStateListOf<String>() }
     // An area opened from the All areas list that has no card above (not due).
@@ -106,10 +105,6 @@ fun NextScreen(data: AppData, vm: AppViewModel) {
             FocusCard(st, stats, vm, open = st.area.id in expanded) {
                 if (st.area.id in expanded) expanded.remove(st.area.id) else expanded.add(st.area.id)
             }
-        }
-        if (resting.isNotEmpty()) {
-            item { SectionLabel("Moved down") }
-            items(resting, key = { "rest-" + it.area.id }) { st -> RestingCard(st, vm) }
         }
         if (!allFresh) {
             item { SectionLabel("All areas · tap one to see its movements") }
@@ -161,43 +156,34 @@ private fun FocusCard(st: AreaStatus, stats: Stats, vm: AppViewModel, open: Bool
                     TextButton(onClick = onToggleOpen) { Text(if (open) "Show fewer" else "Show all ${list.size}") }
                 }
                 Spacer(Modifier.weight(1f))
-                MoveDownButton(st.area.label) { days -> vm.restArea(st.area.id, days) }
+                if (st.movedOut > 0) {
+                    Text(
+                        "Moved out ${st.movedOut} " + if (st.movedOut == 1) "day" else "days",
+                        style = MaterialTheme.typography.bodySmall, color = Muted,
+                    )
+                    TextButton(onClick = { vm.undoMoveOut(st.area.id) }) { Text("Undo") }
+                }
+                // Before he's first finished an area there's no due date to move.
+                if (st.scheduled != null) MoveOutButton { days -> vm.moveOut(st.area.id, days) }
             }
         }
     }
     if (showHistory) AreaHistoryDialog(stats, st.area) { showHistory = false }
 }
 
-/** "Move down" with a choice of how long, for an area he can't train right now. */
+/** "Move out": push the area's due date out 1-3 days, so areas that line up can be spread out. */
 @Composable
-private fun MoveDownButton(label: String, onPick: (Int) -> Unit) {
+private fun MoveOutButton(onPick: (Int) -> Unit) {
     var open by remember { mutableStateOf(false) }
     Box {
         TextButton(onClick = { open = true }) {
             Icon(Icons.Filled.KeyboardArrowDown, contentDescription = null)
-            Text("Move down")
+            Text("Move out")
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             listOf(1 to "1 day", 2 to "2 days", 3 to "3 days").forEach { (days, text) ->
                 DropdownMenuItem(text = { Text(text) }, onClick = { open = false; onPick(days) })
             }
-        }
-    }
-}
-
-/** An area he moved down: dimmed, with when it comes back and a way to bring it back now. */
-@Composable
-private fun RestingCard(st: AreaStatus, vm: AppViewModel) {
-    val until = java.time.LocalDate.parse(st.area.restUntil)
-    val back = if (until == vm.today) "Back tomorrow"
-    else "Resting through " + until.format(java.time.format.DateTimeFormatter.ofPattern("EEE"))
-    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.55f))) {
-        Row(Modifier.padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text(st.area.label.uppercase(), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = Muted)
-                Text(back, style = MaterialTheme.typography.bodySmall, color = Muted)
-            }
-            TextButton(onClick = { vm.endRest(st.area.id) }) { Text("Bring back") }
         }
     }
 }
@@ -273,10 +259,9 @@ private fun AreaRow(st: AreaStatus, today: LocalDate, open: Boolean, onClick: ()
         )
         TargetBar(st.ratio, fg, Modifier.weight(1f))
         Spacer(Modifier.width(10.dp))
-        val resting = st.area.isResting(today)
         Text(
-            if (resting) "moved down" else goalShort(st, today), Modifier.width(112.dp),
-            style = MaterialTheme.typography.bodySmall, color = if (resting) Muted else fg, textAlign = TextAlign.End,
+            goalShort(st, today), Modifier.width(112.dp),
+            style = MaterialTheme.typography.bodySmall, color = fg, textAlign = TextAlign.End,
         )
     }
 }

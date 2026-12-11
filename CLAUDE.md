@@ -50,10 +50,15 @@ Explain build and install steps plainly; he is not a day-to-day Android develope
 - `Exercise.video`: instruction-video link; a ▶ button (`VideoButton` in `ui/Components.kt`) opens it on Next,
   in the Log card and on the Exercises tab. Editable in the movement dialog; kept from his data on upgrade if the
   list has none.
-- **Move down** on each Next area card (`MoveDownButton`, Android only; the web app has none since its goals are weekly,
-  his call 2026-12-10, and weekly mode ignores `restUntil`): rest an area for 1 / 2 / 3 days (`Area.restUntil`,
-  last rest day; e.g. a strain). Resting areas are left out of `Stats.focus`/`allByRest` (so another area is
-  suggested), shown dimmed under "Moved down" with "Bring back" (`RestingCard`), and return on their own after.
+- **Move out** on each Next area card (`MoveOutButton`; his call, 2026-12-10, replacing Move down, which only hid an
+  area): pick 1 / 2 / 3 days and that area's **current due date moves out that many days**, so areas that would all come
+  due together can be spread out. Stored as `Area.pushes` (`Push(date, days)`); in `walk`, a push grows the period it
+  was used in (`Walk.len`, `applyPush`; a missed period rolls over first; one used on a finish day goes to the next
+  period; ignored before the first finish, when there's no due date and the button is hidden). Credits keep counting
+  until the new date; after that period the normal every-N-days rhythm resumes. `AreaStatus.periodLen` / `movedOut`
+  drive `dueIn`, `daysLeft` and `ratio`; the card shows "Moved out N days" + Undo (`undoMoveOut` drops the last push).
+  `Area.restUntil` (old Move down) is kept in the file but ignored. Web: weekly mode has no Move out; the N-day port in
+  logic.js handles `pushes` the same.
 - Tapping an area card's **header** on Next (name, goal line) opens `AreaHistoryDialog` (`ui/PeriodDialog.kt`; his
   request, 2026-12-06, moved there from Insights the same day): this period and the 3 before it (`areaHistory` in
   Insights.kt, from `Stats.periods`, his real periods), each with dates, Done / Missed / So far and credits, and per

@@ -3,6 +3,7 @@ package com.laurio.workoutlog.logic
 import com.laurio.workoutlog.data.AppData
 import com.laurio.workoutlog.data.Area
 import com.laurio.workoutlog.data.Exercise
+import com.laurio.workoutlog.data.Push
 import com.laurio.workoutlog.data.SetGroup
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
@@ -36,15 +37,20 @@ data class AreaStatus(
     /** How due it is for picking the Next cards: [ratio], except after a missed period it's the real days since he
      *  finished it, so a missed area keeps being suggested. The label and bar use [ratio] (the deadline). */
     val pickRatio: Double = ratio,
+    /** Days in the current period: the target plus any Move out used in it. */
+    val periodLen: Int = area.target.coerceAtLeast(1),
 ) {
+    /** Days the current period was moved out (Move out), 0 = none. */
+    val movedOut: Int get() = periodLen - area.target.coerceAtLeast(1)
+
     /** Credits still missing for the next reset. */
     val creditsShort: Double get() = (area.credits - partialCredits).coerceAtLeast(0.0)
 
     /** Days left (today included) to add the missing credits before the oldest open credit drops out. */
-    val daysLeft: Int? get() = partialDays?.let { area.target.coerceAtLeast(1) - it }
+    val daysLeft: Int? get() = partialDays?.let { periodLen - it }
 
     /** Days until the area is due (0 = today, negative = overdue); null = never done. */
-    val dueIn: Int? get() = scheduled?.let { area.target.coerceAtLeast(1) - it }
+    val dueIn: Int? get() = scheduled?.let { periodLen - it }
 }
 
 data class Movement(val exercise: Exercise, val last: LastDone?)
@@ -121,7 +127,8 @@ class Stats(val data: AppData, val today: LocalDate = LocalDate.now()) {
             // After a missed period the area stays as due as the real days since he finished it, so it keeps
             // being suggested; the due date (dueIn) still follows the schedule.
             // The label and bar follow the deadline (his call, 2026-12-07: two areas both due tomorrow show alike).
-            val ratio = if (scheduled == null) 9.0 else scheduled.toDouble() / target
+            val len = if (anchor == null) target else w.len
+            val ratio = if (scheduled == null) 9.0 else scheduled.toDouble() / len
             val pickRatio = if (missed && days != null) days.toDouble() / target else ratio
             val status = when {
                 days == null || ratio >= 2 -> Status.OVERDUE
@@ -129,7 +136,7 @@ class Stats(val data: AppData, val today: LocalDate = LocalDate.now()) {
                 ratio >= 0.75 -> Status.SOON
                 else -> Status.FRESH
             }
-            AreaStatus(a, days, partialDays, partialCredits, ratio, status, isRest, scheduled, pickRatio)
+            AreaStatus(a, days, partialDays, partialCredits, ratio, status, isRest, scheduled, pickRatio, len)
         }
     }
 
@@ -152,6 +159,10 @@ class Stats(val data: AppData, val today: LocalDate = LocalDate.now()) {
         val closed = mutableListOf<ClosedPeriod>()
         var anchor: Long? = null
         var missed = false
+        /** Length of the current period: the target plus any Move out used in it. */
+        var len = 0
+        /** Moves out after the last credit day, applied by walkToToday. */
+        var pending: List<Push> = emptyList()
     }
 
     /**
@@ -161,20 +172,36 @@ class Stats(val data: AppData, val today: LocalDate = LocalDate.now()) {
      */
     private fun Walk.rollTo(dayS: Long, target: Int, restOnDue: Boolean = false) {
         var a = anchor ?: return
-        while (dayS > a + target || (restOnDue && dayS == a + target)) {
-            closed.add(ClosedPeriod(open.map { it.first }, open.sumOf { it.second }, calendarDay(a + target), done = false))
+        while (dayS > a + len || (restOnDue && dayS == a + len)) {
+            closed.add(ClosedPeriod(open.map { it.first }, open.sumOf { it.second }, calendarDay(a + len), done = false))
             open.clear()
-            a += target
+            a += len
+            len = target
             missed = true
         }
         anchor = a
     }
 
+    /**
+     * Move out (his call, 2026-12-10): pushes the current period's due date out by the push's days, so areas
+     * that would all come due together can be spread out. Only once he's finished the area once (before that
+     * there's no due date). A missed period rolls over first, so the push goes to the period it was used in.
+     */
+    private fun Walk.applyPush(p: Push, target: Int) {
+        val day = runCatching { LocalDate.parse(p.date).toEpochDay() }.getOrNull() ?: return
+        if (anchor == null) return
+        rollTo(scheduleDay(day), target)
+        len += p.days
+    }
+
     private fun walk(a: Area): Walk {
         val target = a.target.coerceAtLeast(1)
         val need = a.credits - 1e-9
-        val w = Walk()
+        val w = Walk().apply { len = target }
+        val pushes = ArrayDeque(a.pushes.sortedBy { it.date })
         for ((day, credit) in byArea[a.id].orEmpty()) {
+            // Moves out used before this day (one used the same day as a finish goes to the next period).
+            while (pushes.isNotEmpty() && pushes.first().date < LocalDate.ofEpochDay(day).toString()) w.applyPush(pushes.removeFirst(), target)
             val dayS = scheduleDay(day)
             if (w.anchor == null) {
                 // Before the first finish: credits add up within a sliding every-N-days window.
@@ -186,8 +213,9 @@ class Stats(val data: AppData, val today: LocalDate = LocalDate.now()) {
             if (w.open.sumOf { it.second } >= need) {
                 // Finished before the due day: the next period starts on that due day, a fixed rhythm (his call,
                 // 2026-12-10; Dec 1-10 it started a day earlier). On the due day, late, or the first time: that day.
-                val due = w.anchor?.plus(target)
+                val due = w.anchor?.plus(w.len)
                 val anchor = if (due != null && dayS < due) due else dayS
+                w.len = target
                 w.anchor = anchor
                 w.resets.add(day)
                 w.anchors.add(anchor)
@@ -196,12 +224,16 @@ class Stats(val data: AppData, val today: LocalDate = LocalDate.now()) {
                 w.missed = false
             }
         }
+        w.pending = pushes
         return w
     }
 
     /** [walk], then rolled on to today (a rest day right after a due day can't earn that period anything). */
     private fun walkToToday(a: Area): Walk = walk(a).apply {
-        rollTo(scheduleDay(today.toEpochDay()), a.target.coerceAtLeast(1), restOnDue = isRestDay(today.toEpochDay()))
+        val target = a.target.coerceAtLeast(1)
+        val todayStr = today.toString()
+        for (p in pending) if (p.date <= todayStr) applyPush(p, target)
+        rollTo(scheduleDay(today.toEpochDay()), target, restOnDue = isRestDay(today.toEpochDay()))
     }
 
     /**
@@ -300,10 +332,8 @@ class Stats(val data: AppData, val today: LocalDate = LocalDate.now()) {
     }
 
     /** Areas he isn't resting today. */
-    fun active(): List<AreaStatus> = areas.filter { !it.area.isResting(today) }
+    fun active(): List<AreaStatus> = areas
 
-    /** Areas he moved down (resting through [Area.restUntil]); shown last on Next. */
-    fun resting(): List<AreaStatus> = areas.filter { it.area.isResting(today) }.sortedBy { it.area.restUntil }
 
     /**
      * When nothing is due, every area is offered, longest since worked first, so the area he

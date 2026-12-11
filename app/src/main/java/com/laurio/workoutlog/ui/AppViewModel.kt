@@ -13,6 +13,7 @@ import com.laurio.workoutlog.data.Area
 import com.laurio.workoutlog.data.Exercise
 import com.laurio.workoutlog.data.Item
 import com.laurio.workoutlog.data.Measure
+import com.laurio.workoutlog.data.Push
 import com.laurio.workoutlog.data.Session
 import com.laurio.workoutlog.data.SetGroup
 import com.laurio.workoutlog.data.Store
@@ -287,17 +288,17 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         change("Rest day undone") { d -> d.copy(restDays = d.restDays - day) }
     }
 
-    /** Moves an area down for [days] days (1 = today only), e.g. while a strain heals. */
-    fun restArea(areaId: String, days: Int) {
-        val until = today.plusDays((days - 1).coerceAtLeast(0).toLong()).toString()
+    /** Move out: pushes the area's current due date out by [days] days, so areas that line up can be spread out. */
+    fun moveOut(areaId: String, days: Int) {
         val label = _data.value?.areas?.firstOrNull { it.id == areaId }?.label ?: areaId
-        change("$label moved down " + if (days <= 1) "for today" else "for $days days") { d ->
-            d.copy(areas = d.areas.map { if (it.id == areaId) it.copy(restUntil = until) else it })
+        change("$label moved out " + if (days == 1) "1 day" else "$days days") { d ->
+            d.copy(areas = d.areas.map { if (it.id == areaId) it.copy(pushes = it.pushes + Push(today.toString(), days)) else it })
         }
     }
 
-    fun endRest(areaId: String) = change { d ->
-        d.copy(areas = d.areas.map { if (it.id == areaId) it.copy(restUntil = "") else it })
+    /** Takes back the area's last Move out. */
+    fun undoMoveOut(areaId: String) = change("Move out undone") { d ->
+        d.copy(areas = d.areas.map { if (it.id == areaId) it.copy(pushes = it.pushes.dropLast(1)) else it })
     }
 
     fun setCredits(areaId: String, credits: Double) = change { d ->

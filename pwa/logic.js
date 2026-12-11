@@ -34,6 +34,7 @@
     return {
       id: String(a.id), label: a.label || String(a.id), target: Number(a.target) || 4, kind: a.kind || "strength",
       credits: credits > 0 ? credits : DEFAULT_CREDITS, restUntil: a.restUntil || "",
+      pushes: Array.isArray(a.pushes) ? a.pushes.filter((p) => p && p.date).map((p) => ({ date: String(p.date), days: Number(p.days) || 1 })) : [],
       perWeek: Number(a.perWeek) > 0 ? Number(a.perWeek) : defaultPerWeek(credits > 0 ? credits : DEFAULT_CREDITS, Number(a.target) || 4),
     };
   }
@@ -132,20 +133,15 @@
     this.areas = data.areas.map((a) => {
       const target = Math.max(1, a.target);
       const w = this.walk(a);
+      // Moves out used after the last credit day (Android's Move out), then roll on to today (as walkToToday).
+      for (const p of w.pending) if (p.date <= this.today) w.push(p);
+      w.rollTo(todayS, isRest);
       const reset = w.resets.length ? w.resets[w.resets.length - 1] : null;
       let open = w.open;
-      let anchor = w.anchor;
-      let missed = w.missed;
-      if (anchor != null) {
-        // On schedule (as Recommend.kt): a missed period rolls over on its due date; its credits (due day included)
-        // don't carry over. A rest day right after the due day can't earn that period anything either.
-        const rolls = () => todayS > anchor + target || (isRest && todayS === anchor + target);
-        if (rolls()) {
-          missed = true;
-          while (rolls()) anchor += target;
-          open = [];
-        }
-      } else {
+      const anchor = w.anchor;
+      const missed = w.missed;
+      const len = anchor == null ? target : w.len;
+      if (anchor == null) {
         // Never finished yet: a sliding every-N-days window.
         // On a rest day, credits whose last chance was the day before can't be completed any more.
         const cutoff = todayS - target + (isRest ? 1 : 0);
@@ -158,14 +154,14 @@
       const partialDays = !open.length ? null : scheduled != null ? scheduled - 1 : todayS - this.scheduleDay(open[0][0]);
       // After a missed period, status follows the real days since he finished it; the due date follows the schedule.
       // The label follows the deadline; after a miss, picking still uses the real days since he finished (as Recommend.kt).
-      const ratio = scheduled == null ? 9 : scheduled / target;
+      const ratio = scheduled == null ? 9 : scheduled / len;
       const pickRatio = missed && days != null ? days / target : ratio;
       const status = days == null || ratio >= 2 ? "OVERDUE" : ratio >= 1 ? "DUE" : ratio >= 0.75 ? "SOON" : "FRESH";
       return {
         area: a, days, partialDays, partialCredits, ratio, pickRatio, status, restToday: isRest,
         creditsShort: Math.max(0, a.credits - partialCredits),
-        daysLeft: partialDays == null ? null : target - partialDays,
-        dueIn: scheduled == null ? null : target - scheduled, scheduled,
+        daysLeft: partialDays == null ? null : len - partialDays,
+        dueIn: scheduled == null ? null : len - scheduled, scheduled, periodLen: len, movedOut: len - target,
       };
     });
   }
@@ -202,30 +198,43 @@
   Stats.prototype.walk = function (a) {
     const target = Math.max(1, a.target);
     const need = a.credits - 1e-9;
-    const resets = [];
-    const anchors = [];
-    let anchor = null;
-    let missed = false;
-    let open = [];
-    for (const [day, credit] of this.byArea[a.id] || []) {
-      const dayS = this.scheduleDay(day);
-      if (anchor == null) {
-        // Before the first finish: credits add up within a sliding every-N-days window.
-        while (open.length && this.scheduleDay(open[0][0]) <= dayS - target) open.shift();
-      } else if (dayS > anchor + target) {
-        // Missed the due day: the schedule rolls on; the missed period's credits don't carry over.
-        while (dayS > anchor + target) anchor += target;
-        open = []; missed = true;
+    const self = this;
+    const w = { resets: [], anchors: [], open: [], anchor: null, missed: false, len: target, pending: [] };
+    // Missed the due day: the schedule rolls on; the missed period's credits (due day included) don't carry over.
+    w.rollTo = function (dayS, restOnDue) {
+      if (w.anchor == null) return;
+      while (dayS > w.anchor + w.len || (restOnDue && dayS === w.anchor + w.len)) {
+        w.anchor += w.len; w.len = target; w.open = []; w.missed = true;
       }
-      open.push([day, credit]);
-      if (open.reduce((t, x) => t + x[1], 0) >= need) {
+    };
+    // Move out (as Recommend.kt): pushes the current period's due date out; ignored before the first finish.
+    w.push = function (p) {
+      if (w.anchor == null) return;
+      w.rollTo(self.scheduleDay(epochDay(p.date)));
+      w.len += p.days;
+    };
+    const pushes = (a.pushes || []).slice().sort((x, y) => (x.date < y.date ? -1 : x.date > y.date ? 1 : 0));
+    for (const [day, credit] of this.byArea[a.id] || []) {
+      const dayStr = fromEpoch(day);
+      while (pushes.length && pushes[0].date < dayStr) w.push(pushes.shift());
+      const dayS = this.scheduleDay(day);
+      if (w.anchor == null) {
+        // Before the first finish: credits add up within a sliding every-N-days window.
+        while (w.open.length && this.scheduleDay(w.open[0][0]) <= dayS - target) w.open.shift();
+      } else {
+        w.rollTo(dayS);
+      }
+      w.open.push([day, credit]);
+      if (w.open.reduce((t, x) => t + x[1], 0) >= need) {
         // Finished early: the next period starts on the old due date, a fixed rhythm (as Recommend.kt). On time or late: today.
-        const due = anchor == null ? null : anchor + target;
-        anchor = due != null && dayS < due ? due : dayS;
-        resets.push(day); anchors.push(anchor); open = []; missed = false;
+        const due = w.anchor == null ? null : w.anchor + w.len;
+        w.anchor = due != null && dayS < due ? due : dayS;
+        w.len = target;
+        w.resets.push(day); w.anchors.push(w.anchor); w.open = []; w.missed = false;
       }
     }
-    return { resets, anchors, open, anchor, missed };
+    w.pending = pushes;
+    return w;
   };
   /** Credits per area for one day. The same movement logged twice that day counts once. */
   Stats.prototype.creditsFor = function (s) {

@@ -12,7 +12,8 @@ import org.json.JSONObject
  * A body area such as Chest or Mobility. [target] = how many days between sessions he wants.
  * [credits] = credits a day needs in this area to count it as done (movements give 1 to their
  * main area and 0.5 to each area they also work).
- * [restUntil] = last day (yyyy-MM-dd) he's resting this area (e.g. a strain); "" = not resting.
+ * [pushes] = times he used Move out: each pushes the due date of the period it was used in out by its days
+ * (2026-12-10). [restUntil] = the old Move down (hide the area until then); kept in the file, no longer used.
  */
 data class Area(
     val id: String,
@@ -21,11 +22,13 @@ data class Area(
     val kind: String,
     val credits: Double = DEFAULT_CREDITS,
     val restUntil: String = "",
+    val pushes: List<Push> = emptyList(),
 ) {
-    fun isResting(today: java.time.LocalDate): Boolean = restUntil.isNotBlank() && restUntil >= today.toString()
-
     fun toJson(): JSONObject = JSONObject().put("id", id).put("label", label).put("target", target).put("kind", kind)
-        .put("credits", credits).apply { if (restUntil.isNotBlank()) put("restUntil", restUntil) }
+        .put("credits", credits).apply {
+            if (restUntil.isNotBlank()) put("restUntil", restUntil)
+            if (pushes.isNotEmpty()) put("pushes", JSONArray().apply { pushes.forEach { put(it.toJson()) } })
+        }
 
     companion object {
         fun fromJson(o: JSONObject) = Area(
@@ -35,11 +38,23 @@ data class Area(
             kind = o.optString("kind", "strength"),
             credits = o.optDouble("credits", DEFAULT_CREDITS).takeIf { !it.isNaN() && it > 0 } ?: DEFAULT_CREDITS,
             restUntil = o.optString("restUntil", ""),
+            pushes = o.optJSONArray("pushes")?.let { arr ->
+                (0 until arr.length()).mapNotNull { runCatching { Push.fromJson(arr.getJSONObject(it)) }.getOrNull() }
+            } ?: emptyList(),
         )
 
         const val DEFAULT_CREDITS = 2.0
         const val MIN_CREDITS = 0.5
         const val MAX_CREDITS = 10.0
+    }
+}
+
+/** One Move out: on [date] (yyyy-MM-dd) he pushed the area's due date out by [days]. */
+data class Push(val date: String, val days: Int) {
+    fun toJson(): JSONObject = JSONObject().put("date", date).put("days", days)
+
+    companion object {
+        fun fromJson(o: JSONObject) = Push(o.getString("date"), o.optInt("days", 1).coerceIn(1, 14))
     }
 }
 
