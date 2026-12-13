@@ -130,10 +130,14 @@ class Stats(val data: AppData, val today: LocalDate = LocalDate.now()) {
             val len = if (anchor == null) target else w.len
             val ratio = if (scheduled == null) 9.0 else scheduled.toDouble() / len
             val pickRatio = if (missed && days != null) days.toDouble() / target else ratio
+            // Label from the days left (his call, 2026-12-12): Due on the deadline day (or never done), Soon the 2 days
+            // before it, else Fresh (the clock just started). No Overdue: a missed period rolls over and shows in
+            // Insights' stoplight instead.
+            val dl = if (partialDays != null && partialCredits > 0) len - partialDays - 1
+                else scheduled?.let { len - it }
             val status = when {
-                days == null || ratio >= 2 -> Status.OVERDUE
-                ratio >= 1 -> Status.DUE
-                ratio >= 0.75 -> Status.SOON
+                dl == null || dl <= 0 -> Status.DUE
+                dl <= 2 -> Status.SOON
                 else -> Status.FRESH
             }
             AreaStatus(a, days, partialDays, partialCredits, ratio, status, isRest, scheduled, pickRatio, len)

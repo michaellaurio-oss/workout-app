@@ -93,56 +93,38 @@ fun formatDetail(groups: List<SetGroup>, note: String): String =
     listOf(groups.filter { !it.isEmpty }.joinToString(", ") { formatGroup(it) }, note.trim())
         .filter { it.isNotEmpty() }.joinToString(" · ")
 
-/**
- * Last day to finish with [left] schedule days left. Schedule days already skip rest days (a rest
- * day shares the day before's number), so the calendar offset is the same either way.
- */
-private fun deadline(left: Int, today: LocalDate): String {
-    val offset = left - 1
-    return when (offset) {
-        0 -> "today"
-        1 -> "tomorrow"
-        else -> "by " + today.plusDays(offset.toLong()).format(DateTimeFormatter.ofPattern("EEE"))
-    }
-}
-
 private fun creditWord(c: Double) = "${formatWeight(c)} credit${if (c == 1.0) "" else "s"}"
 
 /**
- * What it takes to finish an area, e.g. "Need 1 more credit by Thu (1 of 2 so far)" or
- * "Need 2 credits · due in 2 days". [today] is the day the screen is showing.
+ * What it takes to finish an area, e.g. "Need 1 more credit · due Thu (1 of 2 so far)" or
+ * "Need 2 credits · due tomorrow". [today] is the day the screen is showing.
  */
 fun goalText(s: AreaStatus, today: LocalDate = LocalDate.now()): String {
-    val left = s.daysLeft
-    if (left != null && s.partialCredits > 0) {
-        val by = deadline(left, today)
-        return "Need ${creditWord(s.creditsShort).let { if (s.partialCredits > 0) it.replaceFirst(" credit", " more credit") else it }} $by " +
+    // One wording with or without credits so far (his call, 2026-12-12):
+    // "Need 2 credits · due tomorrow" / "Need 2 more credits · due Thu (0.5 of 2.5 so far)".
+    val dl = deadlineIn(s) ?: return "Need ${creditWord(s.area.credits)} · never done"
+    if (s.partialCredits > 0) {
+        return "Need ${creditWord(s.creditsShort).replaceFirst(" credit", " more credit")} · due ${dayWord(dl, today)} " +
             "(${formatWeight(s.partialCredits)} of ${formatWeight(s.area.credits)} so far)"
     }
-    val due = s.dueIn
-    val whenText = when {
-        due == null -> "never done"
-        due > 1 -> "due in $due days"
-        due == 1 -> "due tomorrow"
-        due == 0 -> "due today"
-        else -> "overdue ${-due} day${if (due == -1) "" else "s"}"
-    }
-    return "Need ${creditWord(s.area.credits)} · $whenText"
+    return "Need ${creditWord(s.area.credits)} · due ${dayWord(dl, today)}"
 }
 
-/** Short form for the All areas list: "1 short · by Thu", "2 short · in 2 days", "2 short · 5 late". */
+/** Days until the area's deadline, 0 = today: open credits' last day, else the due date. Null = never done. */
+fun deadlineIn(s: AreaStatus): Int? =
+    if (s.daysLeft != null && s.partialCredits > 0) s.daysLeft!! - 1 else s.dueIn
+
+/** "today", "tomorrow", a weekday within the week ("Thu"), else "in 9 days". */
+private fun dayWord(dl: Int, today: LocalDate): String = when {
+    dl <= 0 -> "today"
+    dl == 1 -> "tomorrow"
+    dl < 7 -> today.plusDays(dl.toLong()).format(DateTimeFormatter.ofPattern("EEE"))
+    else -> "in $dl days"
+}
+
+/** Short form for the All areas list: "1 short · today", "2 short · tomorrow", "2 short · Thu". */
 fun goalShort(s: AreaStatus, today: LocalDate = LocalDate.now()): String {
-    val left = s.daysLeft
-    if (left != null && s.partialCredits > 0) {
-        val by = deadline(left, today)
-        return "${formatWeight(s.creditsShort)} short · $by"
-    }
-    val due = s.dueIn
-    return "${formatWeight(s.area.credits)} short · " + when {
-        due == null -> "never"
-        due == 1 -> "tomorrow" // same word as the cards, not "in 1 d"
-        due > 0 -> "in $due d"
-        due == 0 -> "today"
-        else -> "${-due} d late"
-    }
+    val short = if (s.partialCredits > 0) s.creditsShort else s.area.credits
+    val dl = deadlineIn(s) ?: return "${formatWeight(short)} short · never"
+    return "${formatWeight(short)} short · ${dayWord(dl, today)}"
 }

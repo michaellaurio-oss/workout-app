@@ -18,14 +18,15 @@ Explain build and install steps plainly; he is not a day-to-day Android develope
   its clock, and counting restarts from zero (credits never count toward two resets). **Early finish = fixed rhythm**
   (his call, 2026-12-10; Dec 1–10 it started one day earlier): finishing early starts the next period on the old due date. On time or late, it starts the day he finished
   (no catch-up). **Missing the due day doesn't move the schedule** (his call, 2026-12-01): the period rolls over on
-  its due date (anchor += N), its credits (due day included) don't carry over, a rest day right after the due day rolls it too, and the miss shows red/yellow in the stoplight; the status label and bar
-  follow the deadline (`ratio`; his call, 2026-12-07), while picking the Next cards uses `AreaStatus.pickRatio`, which after
+  its due date (anchor += N), its credits (due day included) don't carry over, a rest day right after the due day rolls it too, and the miss shows red/yellow in the stoplight; the status label
+  follows the days left (his call, 2026-12-12): **Due** on the deadline day (or never done), **Soon** the 2 days before,
+  **Fresh** otherwise; there's no Overdue (a miss rolls over and shows in the stoplight). The bar follows `ratio`, while picking the Next cards uses `AreaStatus.pickRatio`, which after
   a missed period is the real days since he finished it, so a missed area keeps being suggested. Open credits count
   until the due day (`daysLeft = dueIn + 1`). Before the first finish, credits use a sliding N-day window. `walk` keeps each period's anchor; `AreaStatus.scheduled` (days since the anchor, negative
   after an early finish) drives `ratio` and `dueIn`; `days` stays the real days since he last finished it.
   Insights' on-track % uses the same anchors (`Stats.resetAnchors`). Same in `pwa/logic.js` (every-N-days mode). An old area-only day
   ("upper", `Session.areas`) is a full reset; a Log-tab area entry (`Session.extras`) is 1 credit. `AreaStatus.creditsShort` / `daysLeft` / `dueIn` feed the Next tab's
-  "Need 1 more credit by Thu (1 of 2 so far)" / "Need 2 credits · due in 2 days" (`goalText`, `goalShort`
+  "Need 1 more credit · due Thu (1 of 2 so far)" / "Need 2 credits · due tomorrow" (one wording either way, 2026-12-12) (`goalText`, `goalShort`
   in `logic/Format.kt`).
 - Recommendation (`Stats.focus`): up to 3 strength areas at/over target and not worked in the last day,
   topped up to 2 with ones at >= 75% of target, plus Conditioning/Mobility when due. The cards (and the All areas

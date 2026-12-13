@@ -156,7 +156,9 @@
       // The label follows the deadline; after a miss, picking still uses the real days since he finished (as Recommend.kt).
       const ratio = scheduled == null ? 9 : scheduled / len;
       const pickRatio = missed && days != null ? days / target : ratio;
-      const status = days == null || ratio >= 2 ? "OVERDUE" : ratio >= 1 ? "DUE" : ratio >= 0.75 ? "SOON" : "FRESH";
+      // Label from the days left (as Recommend.kt, 2026-12-12): Due on the deadline day or never done, Soon the 2 days before.
+      const dl = partialDays != null && partialCredits > 0 ? len - partialDays - 1 : scheduled == null ? null : len - scheduled;
+      const status = dl == null || dl <= 0 ? "DUE" : dl <= 2 ? "SOON" : "FRESH";
       return {
         area: a, days, partialDays, partialCredits, ratio, pickRatio, status, restToday: isRest,
         creditsShort: Math.max(0, a.credits - partialCredits),
@@ -516,20 +518,27 @@
       return "Need " + creditWord(s.short).replace(" credit", s.have > 0 ? " more credit" : " credit") + " " + weekBy(s.daysLeft) +
         " (" + num(s.have) + " of " + num(s.need) + " this week)";
     }
-    if (s.daysLeft != null && s.partialCredits > 0) {
-      return "Need " + creditWord(s.creditsShort).replace(" credit", " more credit") + " " + deadline(s.daysLeft, today) +
+    // One wording with or without credits so far (as Format.kt, 2026-12-12).
+    const dl = deadlineIn(s);
+    if (dl == null) return "Need " + creditWord(s.area.credits) + " · never done";
+    if (s.partialCredits > 0) {
+      return "Need " + creditWord(s.creditsShort).replace(" credit", " more credit") + " · due " + dayWord(dl, today) +
         " (" + num(s.partialCredits) + " of " + num(s.area.credits) + " so far)";
     }
-    const due = s.dueIn;
-    const when = due == null ? "never done" : due > 1 ? "due in " + due + " days" : due === 1 ? "due tomorrow" : due === 0 ? "due today" :
-      "overdue " + -due + " day" + (due === -1 ? "" : "s");
-    return "Need " + creditWord(s.area.credits) + " · " + when;
+    return "Need " + creditWord(s.area.credits) + " · due " + dayWord(dl, today);
+  }
+  function deadlineIn(s) { return s.daysLeft != null && s.partialCredits > 0 ? s.daysLeft - 1 : s.dueIn; }
+  function dayWord(dl, today) {
+    if (dl <= 0) return "today";
+    if (dl === 1) return "tomorrow";
+    if (dl < 7) return ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][new Date((epochDay(today) + dl) * 86400000).getUTCDay()];
+    return "in " + dl + " days";
   }
   function goalShort(s, today) {
     if (s.weekly) return s.short <= 1e-9 ? "done" : num(s.short) + " short · " + (s.daysLeft <= 1 ? "today" : s.daysLeft + " d left");
-    if (s.daysLeft != null && s.partialCredits > 0) return num(s.creditsShort) + " short · " + deadline(s.daysLeft, today);
-    const due = s.dueIn;
-    return num(s.area.credits) + " short · " + (due == null ? "never" : due === 1 ? "tomorrow" : due > 0 ? "in " + due + " d" : due === 0 ? "today" : -due + " d late");
+    const short = s.partialCredits > 0 ? s.creditsShort : s.area.credits;
+    const dl = deadlineIn(s);
+    return num(short) + " short · " + (dl == null ? "never" : dayWord(dl, today));
   }
   function whyText(s) {
     if (s.weekly) return [s.days == null ? "not worked yet" : "last worked " + ago(s.days), "goal " + creditWord(s.need) + " a week, Sun–Sat"].join(" · ");
