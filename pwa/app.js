@@ -272,7 +272,7 @@
     out.push(h("div", { class: "card" }, search, results));
 
     out.push(h("label", { class: "field" }, "Note for the day (optional)",
-      h("textarea", { rows: 2, oninput: (ev) => (logNote = ev.target.value) }, logNote)));
+      h("textarea", { rows: 2, autocapitalize: "sentences", oninput: (ev) => (logNote = ev.target.value) }, logNote)));
     out.push(h("div", { class: "btns" },
       h("button", { class: "btn primary", disabled: picked.length ? null : true, onclick: saveWorkout }, picked.length ? "Save workout (" + picked.length + ")" : "Save workout"),
       picked.length ? h("button", { class: "btn text", onclick: () => { picked = []; render(); } }, "Clear") : null));
@@ -313,7 +313,7 @@
     });
     card.append(h("div", { class: "btns" },
       h("button", { class: "btn text", onclick: () => { p.groups.push(Object.assign({}, p.groups[p.groups.length - 1] || {})); render(); } }, "+ Add another line")));
-    card.append(h("input", { type: "text", placeholder: "Note (optional)", value: p.note, oninput: (ev) => (p.note = ev.target.value) }));
+    card.append(h("input", { type: "text", autocapitalize: "sentences", placeholder: "Note (optional)", value: p.note, oninput: (ev) => (p.note = ev.target.value) }));
     return card;
   }
 
@@ -510,8 +510,8 @@
     const f = e ? JSON.parse(JSON.stringify(e)) : WL.normExercise({ id: "", name: "", areas: [data.areas[0].id] });
     if (isNew) f.name = "";
     openSheet((close) => {
-      const name = h("input", { type: "text", value: f.name, placeholder: "e.g. Cable fly" });
-      const equip = h("input", { type: "text", value: f.equip, placeholder: "e.g. Cable machine" });
+      const name = h("input", { type: "text", autocapitalize: "sentences", value: f.name, placeholder: "e.g. Cable fly" });
+      const equip = h("input", { type: "text", autocapitalize: "sentences", value: f.equip, placeholder: "e.g. Cable machine" });
       const video = h("input", { type: "url", value: f.video, placeholder: "https://…" });
       const main = h("select", null, data.areas.map((a) => h("option", { value: a.id, selected: a.id === f.areas[0] ? true : null }, a.label)));
       const chipSet = (opts, isOn, toggle, skip) => {

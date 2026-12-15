@@ -64,6 +64,8 @@ enum class PeriodKind { DONE, MISSED, CURRENT }
 /** One every-N-days period of an area: [from]..[to] (calendar days), credits got vs [need], and the days that earned them. */
 data class AreaPeriod(
     val from: LocalDate, val to: LocalDate, val credits: Double, val need: Double, val kind: PeriodKind, val days: List<Long>,
+    /** Extra credits rolled in from the finish on [carriedFrom] (the period before). */
+    val carried: Double = 0.0, val carriedFrom: LocalDate? = null,
 )
 
 class Stats(val data: AppData, val today: LocalDate = LocalDate.now()) {
@@ -120,9 +122,9 @@ class Stats(val data: AppData, val today: LocalDate = LocalDate.now()) {
             }
             val days = reset?.let { (todayS - scheduleDay(it)).toInt() }
             val scheduled = anchor?.let { (todayS - it).toInt() }
-            val partialCredits = open.sumOf { it.second }
+            val partialCredits = open.sumOf { it.second } + w.carry
             // Open credits count until the period's due day (inclusive), so daysLeft = dueIn + 1.
-            val partialDays = if (open.isEmpty()) null
+            val partialDays = if (open.isEmpty() && w.carry <= 0) null
                 else scheduled?.let { it - 1 } ?: (todayS - scheduleDay(open.first().first)).toInt()
             // After a missed period the area stays as due as the real days since he finished it, so it keeps
             // being suggested; the due date (dueIn) still follows the schedule.
@@ -154,7 +156,10 @@ class Stats(val data: AppData, val today: LocalDate = LocalDate.now()) {
      * first finish), for Insights' stoplight.
      */
     /** A finished ([done]) or missed period: the days that earned its credits, and the day it ended. */
-    private class ClosedPeriod(val days: List<Long>, val credits: Double, val endDay: Long, val done: Boolean)
+    private class ClosedPeriod(
+        val days: List<Long>, val credits: Double, val endDay: Long, val done: Boolean,
+        val carried: Double = 0.0, val carriedFrom: Long? = null,
+    )
 
     private class Walk {
         val resets = mutableListOf<Long>()
@@ -167,6 +172,10 @@ class Stats(val data: AppData, val today: LocalDate = LocalDate.now()) {
         var len = 0
         /** Moves out after the last credit day, applied by walkToToday. */
         var pending: List<Push> = emptyList()
+        /** Extra credits from the finish that started this period ([carryDay]), counted toward it (2026-12-15). */
+        var carry = 0.0
+        var carryDay: Long? = null
+        fun credits() = open.sumOf { it.second } + carry
     }
 
     /**
@@ -177,8 +186,10 @@ class Stats(val data: AppData, val today: LocalDate = LocalDate.now()) {
     private fun Walk.rollTo(dayS: Long, target: Int, restOnDue: Boolean = false) {
         var a = anchor ?: return
         while (dayS > a + len || (restOnDue && dayS == a + len)) {
-            closed.add(ClosedPeriod(open.map { it.first }, open.sumOf { it.second }, calendarDay(a + len), done = false))
+            closed.add(ClosedPeriod(open.map { it.first }, credits(), calendarDay(a + len), done = false, carry, carryDay))
             open.clear()
+            carry = 0.0
+            carryDay = null
             a += len
             len = target
             missed = true
@@ -214,7 +225,7 @@ class Stats(val data: AppData, val today: LocalDate = LocalDate.now()) {
                 w.rollTo(dayS, target)
             }
             w.open.addLast(day to credit)
-            if (w.open.sumOf { it.second } >= need) {
+            if (w.credits() >= need) {
                 // Finished before the due day: the next period starts on that due day, a fixed rhythm (his call,
                 // 2026-12-10; Dec 1-10 it started a day earlier). On the due day, late, or the first time: that day.
                 val due = w.anchor?.plus(w.len)
@@ -223,8 +234,13 @@ class Stats(val data: AppData, val today: LocalDate = LocalDate.now()) {
                 w.anchor = anchor
                 w.resets.add(day)
                 w.anchors.add(anchor)
-                w.closed.add(ClosedPeriod(w.open.map { it.first }, w.open.sumOf { it.second }, day, done = true))
+                // Credits past what the period needed roll into the next one (his call, 2026-12-15), up to the
+                // credits needed minus 1, so the next period always needs at least 1 credit of its own.
+                val total = w.credits()
+                w.closed.add(ClosedPeriod(w.open.map { it.first }, minOf(total, a.credits), day, done = true, w.carry, w.carryDay))
                 w.open.clear()
+                w.carry = (total - a.credits).coerceIn(0.0, (a.credits - MAIN_CREDIT).coerceAtLeast(0.0))
+                w.carryDay = if (w.carry > 0) day else null
                 w.missed = false
             }
         }
@@ -258,7 +274,7 @@ class Stats(val data: AppData, val today: LocalDate = LocalDate.now()) {
         for (c in w.closed) {
             val from = prevEnd?.plus(1) ?: c.days.firstOrNull() ?: c.endDay
             out.add(AreaPeriod(LocalDate.ofEpochDay(from), LocalDate.ofEpochDay(c.endDay), c.credits, a.credits,
-                if (c.done) PeriodKind.DONE else PeriodKind.MISSED, c.days))
+                if (c.done) PeriodKind.DONE else PeriodKind.MISSED, c.days, c.carried, c.carriedFrom?.let { LocalDate.ofEpochDay(it) }))
             prevEnd = c.endDay
         }
         val status = areas.firstOrNull { it.area.id == a.id }
@@ -267,7 +283,8 @@ class Stats(val data: AppData, val today: LocalDate = LocalDate.now()) {
             if (w.anchor != null) days else days.filter { scheduleDay(it) > scheduleDay(todayDay) - a.target.coerceAtLeast(1) }
         }
         val from = prevEnd?.plus(1) ?: cur.firstOrNull() ?: todayDay
-        out.add(AreaPeriod(LocalDate.ofEpochDay(minOf(from, todayDay)), today, status?.partialCredits ?: 0.0, a.credits, PeriodKind.CURRENT, cur))
+        out.add(AreaPeriod(LocalDate.ofEpochDay(minOf(from, todayDay)), today, status?.partialCredits ?: 0.0, a.credits, PeriodKind.CURRENT, cur,
+            w.carry, w.carryDay?.let { LocalDate.ofEpochDay(it) }))
         return out
     }
 

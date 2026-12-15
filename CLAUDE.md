@@ -15,7 +15,9 @@ Explain build and install steps plainly; he is not a day-to-day Android develope
   each movement logged on a day gives 1 credit to its main area and 0.5 to each area it also works (same
   movement twice in a day counts once; `MAIN_CREDIT`, `ALSO_CREDIT`, `Stats.creditsFor`). Credits **add up
   across days within the area's every-N-days period**; the day they reach the area's credits needed resets
-  its clock, and counting restarts from zero (credits never count toward two resets). **Early finish = fixed rhythm**
+  its clock. **Extra credits that day roll into the next period** (his call, 2026-12-15; `Walk.carry`), up to the credits
+  needed minus 1 so the next period always needs a credit of its own; a missed period loses them. The period list shows
+  them as "Extra from <day> +N". **Early finish = fixed rhythm**
   (his call, 2026-12-10; Dec 1–10 it started one day earlier): finishing early starts the next period on the old due date. On time or late, it starts the day he finished
   (no catch-up). **Missing the due day doesn't move the schedule** (his call, 2026-12-01): the period rolls over on
   its due date (anchor += N), its credits (due day included) don't carry over, a rest day right after the due day rolls it too, and the miss shows red/yellow in the stoplight; the status label
@@ -191,4 +193,5 @@ Same portable toolchain as Slam Log (no Android Studio). Paths: `D:\Users\<usern
 
 - Data lives only on the phone; the Backup card on the Exercises tab saves/restores a JSON file.
 - Don't uninstall the app to fix install problems: that deletes his history. Use `install -r`.
-- Plain wording in the UI. Weights are pounds.
+- Plain wording in the UI. Weights are pounds. Free-text fields (names, equipment, band, notes) start with a capital
+  (`KeyboardCapitalization.Sentences`; web `autocapitalize`), search and link fields don't.

@@ -32,6 +32,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -134,7 +135,8 @@ fun LogScreen(data: AppData, vm: AppViewModel, onSaved: () -> Unit) {
                                 if (m == Measure.BAND) {
                                     OutlinedTextField(
                                         value = g.band, onValueChange = { vm.setGroup(p.ex, i, g.with(m, it)) },
-                                        label = { Text("Band", maxLines = 1) }, singleLine = true, modifier = Modifier.weight(w),
+                                        label = { Text("Band", maxLines = 1) }, singleLine = true,
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences), modifier = Modifier.weight(w),
                                     )
                                 } else {
                                     NumberField(
@@ -160,6 +162,7 @@ fun LogScreen(data: AppData, vm: AppViewModel, onSaved: () -> Unit) {
                     OutlinedTextField(
                         value = p.note, onValueChange = { vm.setPickNote(p.ex, it) },
                         label = { Text("Note") }, placeholder = { Text("on Bosu, 30 min, felt easy…") },
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                         singleLine = true, modifier = Modifier.fillMaxWidth().padding(end = 12.dp),
                     )
                 }
@@ -169,7 +172,8 @@ fun LogScreen(data: AppData, vm: AppViewModel, onSaved: () -> Unit) {
         item {
             OutlinedTextField(
                 value = vm.logNote, onValueChange = { vm.logNote = it },
-                label = { Text("Workout notes") }, minLines = 2, modifier = Modifier.fillMaxWidth(),
+                label = { Text("Workout notes") }, minLines = 2,
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences), modifier = Modifier.fillMaxWidth(),
             )
         }
         item {

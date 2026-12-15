@@ -75,7 +75,14 @@ private fun PeriodBlock(h: PeriodHistory) {
             )
             Text(label, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold, color = color)
         }
-        if (h.days.isEmpty()) Text("Nothing logged", style = MaterialTheme.typography.bodySmall, color = Muted)
+        if (p.carried > 0) Row {
+            Text(
+                "Extra from " + (p.carriedFrom?.let { shortDate(it.toString()) } ?: "last period"),
+                Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium,
+            )
+            Text("+" + formatCredits(p.carried), style = MaterialTheme.typography.bodySmall, color = Muted)
+        }
+        if (h.days.isEmpty() && p.carried <= 0) Text("Nothing logged", style = MaterialTheme.typography.bodySmall, color = Muted)
         h.days.forEach { d ->
             Text(shortDate(d.date), style = MaterialTheme.typography.bodySmall, color = Muted)
             if (d.areaOnly) Text("Logged as the whole area (full credit)", style = MaterialTheme.typography.bodyMedium)

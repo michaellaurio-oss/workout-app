@@ -149,9 +149,9 @@
       }
       const days = reset == null ? null : todayS - this.scheduleDay(reset);
       const scheduled = anchor == null ? null : todayS - anchor;
-      const partialCredits = open.reduce((t, x) => t + x[1], 0);
+      const partialCredits = open.reduce((t, x) => t + x[1], 0) + (w.carry || 0);
       // Open credits count until the period's due day (inclusive), so daysLeft = dueIn + 1.
-      const partialDays = !open.length ? null : scheduled != null ? scheduled - 1 : todayS - this.scheduleDay(open[0][0]);
+      const partialDays = !open.length && !(w.carry > 0) ? null : scheduled != null ? scheduled - 1 : todayS - this.scheduleDay(open[0][0]);
       // After a missed period, status follows the real days since he finished it; the due date follows the schedule.
       // The label follows the deadline; after a miss, picking still uses the real days since he finished (as Recommend.kt).
       const ratio = scheduled == null ? 9 : scheduled / len;
@@ -201,12 +201,13 @@
     const target = Math.max(1, a.target);
     const need = a.credits - 1e-9;
     const self = this;
-    const w = { resets: [], anchors: [], open: [], anchor: null, missed: false, len: target, pending: [] };
+    const w = { resets: [], anchors: [], open: [], anchor: null, missed: false, len: target, pending: [], carry: 0 };
+    w.credits = () => w.open.reduce((t, x) => t + x[1], 0) + w.carry;
     // Missed the due day: the schedule rolls on; the missed period's credits (due day included) don't carry over.
     w.rollTo = function (dayS, restOnDue) {
       if (w.anchor == null) return;
       while (dayS > w.anchor + w.len || (restOnDue && dayS === w.anchor + w.len)) {
-        w.anchor += w.len; w.len = target; w.open = []; w.missed = true;
+        w.anchor += w.len; w.len = target; w.open = []; w.carry = 0; w.missed = true;
       }
     };
     // Move out (as Recommend.kt): pushes the current period's due date out; ignored before the first finish.
@@ -227,12 +228,15 @@
         w.rollTo(dayS);
       }
       w.open.push([day, credit]);
-      if (w.open.reduce((t, x) => t + x[1], 0) >= need) {
+      if (w.credits() >= need) {
+        const total = w.credits();
         // Finished early: the next period starts on the old due date, a fixed rhythm (as Recommend.kt). On time or late: today.
         const due = w.anchor == null ? null : w.anchor + w.len;
         w.anchor = due != null && dayS < due ? due : dayS;
         w.len = target;
         w.resets.push(day); w.anchors.push(w.anchor); w.open = []; w.missed = false;
+        // Extra credits roll into the next period, up to the credits needed minus 1 (as Recommend.kt, 2026-12-15).
+        w.carry = Math.min(Math.max(0, total - a.credits), Math.max(0, a.credits - MAIN_CREDIT));
       }
     }
     w.pending = pushes;
