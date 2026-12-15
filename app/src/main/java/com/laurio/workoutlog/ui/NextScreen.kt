@@ -92,7 +92,7 @@ fun NextScreen(data: AppData, vm: AppViewModel) {
                 style = MaterialTheme.typography.titleMedium,
             )
             Text(
-                (if (allFresh) "All areas are below, longest since you worked them first; the one you did most recently is last. " else "") +
+                (if (allFresh) "All areas are below, the one due soonest first. " else "") +
                     "Movements are listed oldest first, so the ones you haven't done in a while are on top. Tick what you do, then tap Log.",
                 style = MaterialTheme.typography.bodySmall, color = Muted,
             )

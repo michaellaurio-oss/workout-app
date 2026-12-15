@@ -357,12 +357,12 @@ class Stats(val data: AppData, val today: LocalDate = LocalDate.now()) {
 
 
     /**
-     * When nothing is due, every area is offered, longest since worked first, so the area he
-     * did most recently ends up at the bottom.
+     * When nothing is due, every area is offered, soonest deadline first like the cards (his call, 2026-12-15:
+     * Back due tomorrow sat under Glutes due Sat); same deadline: the one finished longest ago first.
      */
     fun allByRest(): List<AreaStatus> = active().sortedWith(
-        compareByDescending<AreaStatus> { it.days ?: Int.MAX_VALUE }
-            .thenBy { deadlineDays(it) } // done the same day: the one due sooner first (his call, 2026-11-27)
+        compareBy<AreaStatus> { deadlineDays(it) }
+            .thenByDescending { it.days ?: Int.MAX_VALUE }
             .thenByDescending { it.ratio },
     )
 

@@ -293,8 +293,9 @@
   /** When nothing is due: every area, longest since worked first. */
   Stats.prototype.allByRest = function () {
     return this.active().sort((a, b) => {
+      // Soonest deadline first, like the cards (as Recommend.kt, 2026-12-15); same deadline: finished longest ago first.
       const da = a.days == null ? Infinity : a.days, db = b.days == null ? Infinity : b.days;
-      return db - da || deadlineDays(a) - deadlineDays(b) || b.ratio - a.ratio; // same day: due sooner first
+      return deadlineDays(a) - deadlineDays(b) || db - da || b.ratio - a.ratio;
     });
   };
   Stats.prototype.everySession = function () {

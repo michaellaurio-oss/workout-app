@@ -36,8 +36,9 @@ Explain build and install steps plainly; he is not a day-to-day Android develope
   first; ties by ratio; one scale, 0 = today), his call 2026-11-25. Which areas are picked still goes by ratio, but any area
   whose deadline is today always gets a card too (past the cap, or worked yesterday; his call 2026-12-01). Cardio/mobility
   cards sort together with the strength ones.
-  When nothing is due, the Next tab shows every area instead (`Stats.allByRest`), longest since worked
-  first, so the one he did most recently is at the bottom; areas last done the same day go soonest deadline first.
+  When nothing is due, the Next tab shows every area instead (`Stats.allByRest`), **soonest deadline first** too (his
+  call, 2026-12-15; it used to be longest since worked); same deadline: finished longest ago first. Web weekly mode
+  has no deadlines, so it stays longest since worked.
 - Each movement has `measures` (from `Measure.ALL`: sets, reps, weight, time, band, resistance, speed,
   incline); the Log tab shows only those fields. A logged movement has one or more lines (`SetGroup`;
   weight in lb, time stored in seconds) plus a free note. Time is typed in minutes for cardio
