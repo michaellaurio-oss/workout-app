@@ -37,7 +37,8 @@ Explain build and install steps plainly; he is not a day-to-day Android develope
   list) are shown **soonest deadline first** (`Stats.byDeadline`: open credits' `daysLeft`, else `dueIn`; never done
   first; ties by ratio; one scale, 0 = today), his call 2026-11-25. Which areas are picked still goes by ratio, but any area
   whose deadline is today always gets a card too (past the cap, or worked yesterday; his call 2026-12-01). Cardio/mobility
-  cards sort together with the strength ones.
+  cards sort together with the strength ones. **At least 3 cards** (`MIN_CARDS`, his call 2026-12-16): when fewer are due,
+  the soonest-due areas top it up, so the "everything is fresh" all-areas view only shows with fewer than 3 areas.
   When nothing is due, the Next tab shows every area instead (`Stats.allByRest`), **soonest deadline first** too (his
   call, 2026-12-15; it used to be longest since worked); same deadline: finished longest ago first. Web weekly mode
   has no deadlines, so it stays longest since worked.

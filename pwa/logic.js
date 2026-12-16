@@ -284,7 +284,10 @@
     if (!this.weekly) {
       // Anything whose deadline is today always gets a card, even past the cap or worked yesterday.
       const today = this.active().filter((s) => deadlineDays(s) === 0 && !picked.includes(s) && !extras.includes(s));
-      return this.byDeadline(picked.concat(extras, today));
+      const chosen = picked.concat(extras, today);
+      // At least 3 cards: top up with the ones coming due soonest (as Recommend.kt, 2026-12-16).
+      const topUp = this.byDeadline(this.active().filter((s) => !chosen.includes(s))).slice(0, Math.max(0, 3 - chosen.length));
+      return this.byDeadline(chosen.concat(topUp));
     }
     return picked.concat(extras);
   };

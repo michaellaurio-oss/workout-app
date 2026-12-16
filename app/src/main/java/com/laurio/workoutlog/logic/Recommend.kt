@@ -68,6 +68,9 @@ data class AreaPeriod(
     val carried: Double = 0.0, val carriedFrom: LocalDate? = null,
 )
 
+/** Next always opens at least this many area cards (his call, 2026-12-16). */
+const val MIN_CARDS = 3
+
 class Stats(val data: AppData, val today: LocalDate = LocalDate.now()) {
     val exById: Map<String, Exercise> = data.exercises.associateBy { it.id }
     val lastEx = HashMap<String, LastDone>()
@@ -347,7 +350,10 @@ class Stats(val data: AppData, val today: LocalDate = LocalDate.now()) {
         // Which areas is decided by how due they are; all the cards (cardio/mobility too) go soonest deadline first.
         // Anything whose deadline is today always gets a card, even past the cap or worked yesterday (his call, 2026-12-01).
         val dueToday = active().filter { deadlineDays(it) == 0 && it !in picked && it !in extras }
-        return byDeadline(picked + extras + dueToday)
+        val chosen = picked + extras + dueToday
+        // At least 3 cards: when few areas are due, top up with the ones coming due soonest (his call, 2026-12-16).
+        val topUp = byDeadline(active().filter { it !in chosen }).take((MIN_CARDS - chosen.size).coerceAtLeast(0))
+        return byDeadline(chosen + topUp)
     }
 
     /**
