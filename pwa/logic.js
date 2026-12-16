@@ -228,7 +228,14 @@
         w.rollTo(dayS);
       }
       w.open.push([day, credit]);
-      if (w.credits() >= need) {
+      // After an early finish the next period hasn't started: credits count toward it but can't finish it ahead of
+      // time (as Recommend.kt, 2026-12-16), up to the credits needed minus 1.
+      const notStarted = w.anchor != null && dayS < w.anchor;
+      if (notStarted) {
+        const over = w.credits() - Math.max(0, a.credits - MAIN_CREDIT);
+        if (over > 0) { const last = w.open.pop(); if (last[1] - over > 1e-9) w.open.push([last[0], last[1] - over]); }
+      }
+      if (!notStarted && w.credits() >= need) {
         const total = w.credits();
         // Finished early: the next period starts on the old due date, a fixed rhythm (as Recommend.kt). On time or late: today.
         const due = w.anchor == null ? null : w.anchor + w.len;

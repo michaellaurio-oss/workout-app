@@ -18,7 +18,9 @@ Explain build and install steps plainly; he is not a day-to-day Android develope
   its clock. **Extra credits that day roll into the next period** (his call, 2026-12-15; `Walk.carry`), up to the credits
   needed minus 1 so the next period always needs a credit of its own; a missed period loses them. The period list shows
   them as "Extra from <day> +N". **Early finish = fixed rhythm**
-  (his call, 2026-12-10; Dec 1–10 it started one day earlier): finishing early starts the next period on the old due date. On time or late, it starts the day he finished
+  (his call, 2026-12-10; Dec 1–10 it started one day earlier): finishing early starts the next period on the old due date. A period can't be finished before it starts (his call,
+  2026-12-16; daily sessions had stacked Mobility 24 days out): credits logged in that gap count toward it, up to the credits
+  needed minus 1, so the due date is never more than the end of the next period. On time or late, it starts the day he finished
   (no catch-up). **Missing the due day doesn't move the schedule** (his call, 2026-12-01): the period rolls over on
   its due date (anchor += N), its credits (due day included) don't carry over, a rest day right after the due day rolls it too, and the miss shows red/yellow in the stoplight; the status label
   follows the days left (his call, 2026-12-12): **Due** on the deadline day (or never done), **Soon** the 2 days before,

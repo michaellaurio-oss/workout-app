@@ -225,7 +225,19 @@ class Stats(val data: AppData, val today: LocalDate = LocalDate.now()) {
                 w.rollTo(dayS, target)
             }
             w.open.addLast(day to credit)
-            if (w.credits() >= need) {
+            val notStarted = w.anchor?.let { dayS < it } ?: false
+            if (notStarted) {
+                // After an early finish the next period hasn't started yet: credits logged before it count toward it,
+                // but can't finish it ahead of time (his call, 2026-12-16; finishing early again and again had stacked
+                // Mobility's due date 24 days out). Like the carry, up to the credits needed minus 1.
+                val cap = (a.credits - MAIN_CREDIT).coerceAtLeast(0.0)
+                val over = w.credits() - cap
+                if (over > 0) {
+                    val (d, c) = w.open.removeLast()
+                    if (c - over > 1e-9) w.open.addLast(d to c - over)
+                }
+            }
+            if (!notStarted && w.credits() >= need) {
                 // Finished before the due day: the next period starts on that due day, a fixed rhythm (his call,
                 // 2026-12-10; Dec 1-10 it started a day earlier). On the due day, late, or the first time: that day.
                 val due = w.anchor?.plus(w.len)
