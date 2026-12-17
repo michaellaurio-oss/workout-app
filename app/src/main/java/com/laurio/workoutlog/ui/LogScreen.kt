@@ -214,13 +214,10 @@ private fun NumberField(
         onValueChange = { v -> onChange(v.filter { it.isDigit() || (decimal && (it == '.' || it == ',')) || (allowColon && it == ':') }) },
         label = { Text(label, maxLines = 1) },
         singleLine = true,
-        // Time accepts "1:30"; the plain number pad has no colon, so time gets the full keyboard's numbers.
+        // Number pads only (his request, 2026-12-16): time gets the decimal pad too, so minutes type as "1.5";
+        // a "1:30" pre-filled from last time (or pasted) is still accepted.
         keyboardOptions = KeyboardOptions(
-            keyboardType = when {
-                allowColon -> KeyboardType.Ascii
-                decimal -> KeyboardType.Decimal
-                else -> KeyboardType.Number
-            },
+            keyboardType = if (decimal || allowColon) KeyboardType.Decimal else KeyboardType.Number,
         ),
         modifier = modifier,
     )
