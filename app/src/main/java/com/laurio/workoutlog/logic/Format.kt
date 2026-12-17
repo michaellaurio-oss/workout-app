@@ -46,8 +46,9 @@ fun parseTime(text: String, minutes: Boolean): Int? {
 }
 
 /** Seconds back into the box: minutes as "30" or "1:30", seconds as "45". */
+/** Minutes as a decimal for the field (90 s -> "1.5"), seconds as a whole number. */
 fun timeForField(sec: Int, minutes: Boolean): String =
-    if (!minutes) sec.toString() else if (sec % 60 == 0) (sec / 60).toString() else "%d:%02d".format(sec / 60, sec % 60)
+    if (!minutes) sec.toString() else formatWeight(Math.round(sec / 60.0 * 100) / 100.0)
 
 private fun num(d: Double) = formatWeight(d)
 

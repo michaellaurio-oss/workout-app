@@ -83,9 +83,9 @@ data class Exercise(
 
     val mainArea: String get() = areas.firstOrNull() ?: ""
 
-    /** Cardio-type time is entered in minutes; holds and hangs in seconds. */
+    /** Conditioning time is typed in minutes (decimals allowed); everything else in whole seconds (his call, 2026-12-16). */
     val timeInMinutes: Boolean
-        get() = mainArea == "conditioning" || measures.any { it == Measure.SPEED || it == Measure.INCLINE || it == Measure.RESISTANCE }
+        get() = mainArea == "conditioning"
 
     fun toJson(): JSONObject = JSONObject().put("id", id).put("name", name)
         .put("areas", JSONArray(areas)).put("equip", equip).put("measures", JSONArray(measures))

@@ -141,7 +141,8 @@ fun LogScreen(data: AppData, vm: AppViewModel, onSaved: () -> Unit) {
                                 } else {
                                     NumberField(
                                         Measure.label(m, minutes), g.get(m), Modifier.weight(w),
-                                        decimal = m != Measure.SETS && m != Measure.REPS,
+                                        // Time: minutes with decimals for Conditioning, whole seconds otherwise.
+                                        decimal = if (m == Measure.TIME) minutes else m != Measure.SETS && m != Measure.REPS,
                                         allowColon = m == Measure.TIME,
                                     ) { vm.setGroup(p.ex, i, g.with(m, it)) }
                                 }
@@ -214,10 +215,10 @@ private fun NumberField(
         onValueChange = { v -> onChange(v.filter { it.isDigit() || (decimal && (it == '.' || it == ',')) || (allowColon && it == ':') }) },
         label = { Text(label, maxLines = 1) },
         singleLine = true,
-        // Number pads only (his request, 2026-12-16): time gets the decimal pad too, so minutes type as "1.5";
-        // a "1:30" pre-filled from last time (or pasted) is still accepted.
+        // Number pads only (his request, 2026-12-16): decimal pad for weights and minutes, digits for sets, reps
+        // and seconds. A pasted "1:30" is still accepted.
         keyboardOptions = KeyboardOptions(
-            keyboardType = if (decimal || allowColon) KeyboardType.Decimal else KeyboardType.Number,
+            keyboardType = if (decimal) KeyboardType.Decimal else KeyboardType.Number,
         ),
         modifier = modifier,
     )

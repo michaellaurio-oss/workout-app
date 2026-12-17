@@ -296,7 +296,7 @@
         const shown = g[m] == null ? "" : m === "time" ? WL.timeForField(g[m], minutes) : String(g[m]);
         const input = h("input", {
           type: m === "band" ? "text" : m === "time" ? "text" : "number",
-          inputmode: m === "band" ? "text" : m === "time" ? "decimal" : m === "sets" || m === "reps" ? "numeric" : "decimal",
+          inputmode: m === "band" ? "text" : m === "time" ? (minutes ? "decimal" : "numeric") : m === "sets" || m === "reps" ? "numeric" : "decimal",
           step: "any", value: shown, placeholder: m === "time" ? (minutes ? "min" : "sec") : "",
           oninput: (ev) => {
             const v = ev.target.value.trim();

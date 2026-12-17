@@ -85,10 +85,8 @@
   }
   function inSeason(e, month) { return !e.months.length || e.months.includes(month); }
   function isResting(a, today) { return !!a.restUntil && a.restUntil >= today; }
-  /** Cardio-type time is typed in minutes; holds and hangs in seconds. */
-  function timeInMinutes(e) {
-    return e.areas[0] === "conditioning" || e.measures.some((m) => m === "speed" || m === "incline" || m === "resistance");
-  }
+  /** Conditioning time is typed in minutes (decimals); everything else in whole seconds (as Models.kt, 2026-12-16). */
+  function timeInMinutes(e) { return e.areas[0] === "conditioning"; }
 
   // ---------- Stats: how due each area is, and what was done last ----------
 
@@ -491,7 +489,7 @@
   }
   function timeForField(sec, minutes) {
     if (!minutes) return String(sec);
-    return sec % 60 === 0 ? String(sec / 60) : Math.floor(sec / 60) + ":" + pad(sec % 60);
+    return String(Math.round((sec / 60) * 100) / 100); // 90 s -> "1.5"
   }
   function formatMonths(months) {
     const set = new Set(months.filter((m) => m >= 1 && m <= 12));

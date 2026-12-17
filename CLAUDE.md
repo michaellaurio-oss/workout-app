@@ -44,9 +44,11 @@ Explain build and install steps plainly; he is not a day-to-day Android develope
   has no deadlines, so it stays longest since worked.
 - Each movement has `measures` (from `Measure.ALL`: sets, reps, weight, time, band, resistance, speed,
   incline); the Log tab shows only those fields. A logged movement has one or more lines (`SetGroup`;
-  weight in lb, time stored in seconds) plus a free note. Time is typed in minutes for cardio
-  (`Exercise.timeInMinutes`: Conditioning, or measures speed/incline/resistance), seconds otherwise; "1:30" works in both. Every number field opens a number pad (sets/reps: digits; weight, speed,
-  incline, resistance and time: decimal pad, so minutes type as "1.5"; 2026-12-16).
+  weight in lb, time stored in seconds) plus a free note. Time is typed in **minutes with decimals for
+  Conditioning** movements and **whole seconds for everything else** (`Exercise.timeInMinutes` = main area Conditioning;
+  his call, 2026-12-16; it used to include anything with speed/incline/resistance). Minutes show as "1.5", not "1:30"
+  (`timeForField`); a pasted "1:30" still parses. Number pads only: digits for sets, reps and seconds; decimal pad for
+  weight, speed, incline, resistance and minutes. Both apps.
   New picks are pre-filled with what he did last time.
 - **Favorites** card at the top of Next (renamed from "Every session", his call 2026-12-06; the data field is still
   `Exercise.everySession`, so backups keep working): his routine; Asian squats is his warmup. Always shown whatever is due, and left out of the area cards. Set per movement on the Exercises
